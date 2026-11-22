@@ -10,23 +10,19 @@ export default function VistaPreviaFactura() {
   const [plantilla, setPlantilla] = useState([]);
   const [cargando, setCargando] = useState(true);
 
-  // Esta referencia apunta al "papel blanco" para decirle al motor PDF qué debe imprimir
   const componenteRef = useRef();
 
-  // --- NUEVO MOTOR DE DESCARGA DIRECTA ---
   const descargarPDF = () => {
     const elemento = componenteRef.current;
     
-    // Opciones para generar un PDF de alta calidad
     const opciones = {
-      margin: [10, 10, 10, 10], // Márgenes superior, izquierdo, inferior, derecho
+      margin: [10, 10, 10, 10],
       filename: `Factura_${factura.numero_factura}.pdf`,
       image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true }, // scale 2 duplica la nitidez del texto
+      html2canvas: { scale: 2, useCORS: true },
       jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
     };
 
-    // Esto toma el HTML y fuerza la descarga al disco duro
     html2pdf().set(opciones).from(elemento).save();
   };
 
@@ -36,7 +32,6 @@ export default function VistaPreviaFactura() {
         const token = localStorage.getItem('token');
         const headers = { 'Authorization': `Bearer ${token}` };
 
-        // Traemos los datos crudos y el diseño al mismo tiempo
         const resFactura = await fetch(`http://localhost:5000/api/facturas/${id}`, { headers });
         const dataFactura = await resFactura.json();
         
@@ -50,7 +45,6 @@ export default function VistaPreviaFactura() {
         if (resPlantilla.ok && dataPlantilla.status === 'success') {
           setPlantilla(dataPlantilla.data);
         } else {
-          // Molde por defecto si no hay JSON
           setPlantilla([
             { id: '1', tipo: 'cabecera' },
             { id: '2', tipo: 'cliente' },
@@ -70,14 +64,21 @@ export default function VistaPreviaFactura() {
   if (cargando) return <h2 style={{textAlign: 'center', marginTop: '50px', color: '#2c3e50'}}>Ensamblando factura... ⏳</h2>;
   if (!factura) return <h2 style={{textAlign: 'center', color: '#e74c3c'}}>No se encontró la factura.</h2>;
 
-  // --- EL MOTOR DE RENDERIZADO VISUAL ---
   const renderizarBloque = (bloque) => {
     switch (bloque.tipo) {
       case 'cabecera':
         return (
-          <div key={bloque.id} style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #ecf0f1', paddingBottom: '20px', marginBottom: '20px' }}>
+          <div key={bloque.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '2px solid #ecf0f1', paddingBottom: '20px', marginBottom: '20px' }}>
             <div>
-              <h1 style={{ color: '#2c3e50', margin: 0, fontSize: '2rem' }}>GRANDINVOICE</h1>
+              {/* RENDERIZADO DEL LOGO CORPORATIVO SI EXISTE EN LA PLANTILLA */}
+              {bloque.logoUrl && (
+                <img 
+                  src={bloque.logoUrl} 
+                  alt="Logo Empresa" 
+                  style={{ maxHeight: '85px', maxWidth: '240px', objectFit: 'contain', marginBottom: '12px', display: 'block' }} 
+                />
+              )}
+              <h1 style={{ color: '#2c3e50', margin: 0, fontSize: '1.8rem' }}>GRANDINVOICE</h1>
               <p style={{ color: '#7f8c8d', margin: 0 }}>Soluciones Profesionales</p>
             </div>
             <div style={{ textAlign: 'right' }}>
@@ -145,14 +146,14 @@ export default function VistaPreviaFactura() {
       case 'terminos':
         return (
           <div key={bloque.id} style={{ marginBottom: '20px', color: '#7f8c8d', fontSize: '0.9rem', padding: '15px', borderLeft: '3px solid #f39c12', background: '#fdfefe' }}>
-            <strong style={{ color: '#d35400' }}>{bloque.titulo}:</strong> Gracias por su preferencia. El pago de esta factura debe realizarse en un plazo de 15 días hábiles a la cuenta indicada.
+            <strong style={{ color: '#d35400' }}>{bloque.titulo || 'Términos'}:</strong> Gracias por su preferencia. El pago de esta factura debe realizarse en un plazo de 15 días hábiles a la cuenta indicada.
           </div>
         );
       case 'firma':
         return (
           <div key={bloque.id} style={{ marginTop: '60px', paddingBottom: '30px', textAlign: 'center', width: '250px', float: 'right' }}>
             <div style={{ borderTop: '2px solid #34495e', paddingTop: '10px' }}>
-              <strong style={{ color: '#2c3e50' }}>{bloque.titulo}</strong>
+              <strong style={{ color: '#2c3e50' }}>{bloque.titulo || 'Firma Digital'}</strong>
               <p style={{ margin: '5px 0 0 0', fontSize: '0.85rem', color: '#7f8c8d' }}>Representante Autorizado</p>
             </div>
           </div>
@@ -167,23 +168,21 @@ export default function VistaPreviaFactura() {
       
       {/* BARRA DE CONTROLES SUPERIOR */}
       <div style={{ width: '100%', maxWidth: '850px', display: 'flex', justifyContent: 'space-between', marginBottom: '1.5rem' }}>
-        <button onClick={() => navigate('/facturas/historial')} style={{ padding: '10px 20px', cursor: 'pointer', background: 'transparent', color: '#ecf0f1', border: '1px solid #ecf0f1', borderRadius: '5px', transition: '0.2s' }}>
+        <button onClick={() => navigate('/facturas/historial')} style={{ padding: '10px 20px', cursor: 'pointer', background: 'transparent', color: '#ecf0f1', border: '1px solid #ecf0f1', borderRadius: '5px' }}>
           ⬅ Volver al Historial
         </button>
-        <button onClick={descargarPDF} style={{ padding: '12px 25px', cursor: 'pointer', background: '#e74c3c', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', fontSize: '1rem', boxShadow: '0 4px 15px rgba(231,76,60,0.4)', transition: '0.2s' }}>
+        <button onClick={descargarPDF} style={{ padding: '12px 25px', cursor: 'pointer', background: '#e74c3c', color: '#fff', border: 'none', borderRadius: '5px', fontWeight: 'bold', fontSize: '1rem', boxShadow: '0 4px 15px rgba(231,76,60,0.4)' }}>
           📄 Descargar PDF Oficial
         </button>
       </div>
 
-      {/* ESTE ES EL PAPEL BLANCO QUE SE IMPRIMIRÁ */}
+      {/* PAPEL A4 PARA GENERACIÓN DE PDF */}
       <div 
         ref={componenteRef} 
         style={{ width: '100%', maxWidth: '850px', background: '#fff', padding: '50px', boxShadow: '0 15px 35px rgba(0,0,0,0.2)', minHeight: '1100px', boxSizing: 'border-box', position: 'relative' }}
       >
-        {/* Aquí iteramos sobre el JSON del usuario y dibujamos la factura */}
         {plantilla.map(bloque => renderizarBloque(bloque))}
         
-        {/* Limpiador de floats para que la firma no rompa el diseño */}
         <div style={{ clear: 'both' }}></div>
       </div>
 

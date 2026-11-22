@@ -1,245 +1,232 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
+import html2pdf from 'html2pdf.js';
 
 export default function DetalleFactura() {
   const { id } = useParams();
   const navigate = useNavigate();
+  
   const [factura, setFactura] = useState(null);
+  const [plantilla, setPlantilla] = useState([]);
   const [cargando, setCargando] = useState(true);
 
+  const componenteRef = useRef();
+
+  // Función para descargar PDF
+  const descargarPDF = () => {
+    const elemento = componenteRef.current;
+    const opciones = {
+      margin: [10, 10, 10, 10],
+      filename: `Factura_${factura.numero_factura}.pdf`,
+      image: { type: 'jpeg', quality: 0.98 },
+      html2canvas: { scale: 2, useCORS: true },
+      jsPDF: { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+    html2pdf().set(opciones).from(elemento).save();
+  };
+
+  // Función para impresión directa del navegador
+  const ejecutarImpresionDirecta = () => {
+    window.print();
+  };
+
   useEffect(() => {
-    obtenerFactura();
+    const cargarDatos = async () => {
+      try {
+        const token = localStorage.getItem('token');
+        const headers = { 'Authorization': `Bearer ${token}` };
+
+        // 1. Cargamos la factura
+        const resFactura = await fetch(`http://localhost:5000/api/facturas/${id}`, { headers });
+        const dataFactura = await resFactura.json();
+        
+        // 2. Cargamos la plantilla visual guardada
+        const resPlantilla = await fetch('http://localhost:5000/api/plantillas', { headers });
+        const dataPlantilla = await resPlantilla.json();
+
+        if (resFactura.ok && dataFactura.status === 'success') {
+          setFactura(dataFactura.data);
+        }
+        
+        if (resPlantilla.ok && dataPlantilla.status === 'success') {
+          setPlantilla(dataPlantilla.data);
+        } else {
+          setPlantilla([
+            { id: '1', tipo: 'cabecera' },
+            { id: '2', tipo: 'cliente' },
+            { id: '3', tipo: 'tabla' },
+            { id: '4', tipo: 'totales' }
+          ]);
+        }
+      } catch (error) {
+        console.error('Error al cargar la factura:', error);
+      } finally {
+        setCargando(false);
+      }
+    };
+    cargarDatos();
   }, [id]);
 
-  const obtenerFactura = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`http://localhost:5000/api/facturas/${id}`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      const data = await res.json();
+  if (cargando) return <h2 style={{textAlign: 'center', marginTop: '50px', color: '#2c3e50'}}>Cargando comprobante... ⏳</h2>;
+  if (!factura) return <h2 style={{textAlign: 'center', color: '#e74c3c'}}>No se encontró la factura.</h2>;
 
-      if (res.ok && data.status === 'success') {
-        setFactura(data.data);
-      } else {
-        alert(data.message || 'Error al obtener la factura');
-      }
-    } catch (err) {
-      console.error('Error cargando factura:', err);
-    } finally {
-      setCargando(false);
-    }
-  };
-
-  const alternarEstado = async () => {
-    if (!factura) return;
-    const esPagada = (factura.estado || '').toLowerCase() === 'pagada';
-    const nuevoEstado = esPagada ? 'pendiente' : 'pagada';
-
-    try {
-      const token = localStorage.getItem('token');
-      const res = await fetch(`http://localhost:5000/api/facturas/${id}/estado`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${token}`
-        },
-        body: JSON.stringify({ estado: nuevoEstado })
-      });
-      const data = await res.json();
-      if (res.ok && data.status === 'success') {
-        setFactura({ ...factura, estado: nuevoEstado });
-      } else {
-        alert('Error al actualizar estado: ' + data.message);
-      }
-    } catch (err) {
-      console.error('Error al cambiar estado:', err);
-    }
-  };
-
-  if (cargando) {
-    return (
-      <div style={{ padding: '3rem', textAlign: 'center', fontFamily: 'system-ui' }}>
-        <h3>Cargando comprobante... ⏳</h3>
-      </div>
-    );
-  }
-
-  if (!factura) {
-    return (
-      <div style={{ padding: '3rem', textAlign: 'center', fontFamily: 'system-ui' }}>
-        <h3>Factura no encontrada</h3>
-        <button onClick={() => navigate('/historial')} style={{ padding: '10px 20px', cursor: 'pointer' }}>
-          Volver al Historial
-        </button>
-      </div>
-    );
-  }
-
-  const copiarEnlaceDigital = () => {
-  const urlPublica = `${window.location.origin}/ver-factura/${id}`;
-  navigator.clipboard.writeText(urlPublica);
-  alert('¡Enlace digital copiado al portapapeles!');
-};
-
-const enviarWhatsApp = () => {
-  const urlPublica = `${window.location.origin}/ver-factura/${id}`;
-  const mensaje = encodeURIComponent(`Hola ${factura.cliente_nombre}, adjunto el enlace de su factura N° ${factura.numero_factura}: ${urlPublica}`);
-  window.open(`https://wa.me/${factura.cliente_telefono || ''}?text=${mensaje}`, '_blank');
-};
-
-  const esPagada = (factura.estado || '').toLowerCase() === 'pagada';
+  // Extraemos si la cabecera tiene logo asignado
+  const bloqueCabecera = plantilla.find(b => b.tipo === 'cabecera' || b.id.includes('cabecera') || b.id.includes('logo'));
+  const logoUrl = bloqueCabecera?.logoUrl;
 
   return (
-    <div style={{ maxWidth: '850px', margin: '2rem auto', padding: '1rem', fontFamily: 'system-ui, sans-serif' }}>
+    <div style={{ padding: '2rem', backgroundColor: '#f4f6f9', minHeight: '100vh', display: 'flex', flexDirection: 'column', alignItems: 'center', fontFamily: 'system-ui, sans-serif' }}>
       
-      {/* Botones de control (Se ocultan automáticamente al imprimir en papel) */}
-<div className="no-print" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1.5rem', flexWrap: 'wrap', gap: '0.8rem' }}>
-  <button
-    onClick={() => navigate(-1)}
-    style={{ background: '#64748b', color: '#fff', border: 'none', padding: '0.6rem 1.2rem', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
-  >
-    ⬅️ Volver
-  </button>
+      {/* REGLAS DE IMPRESIÓN DIRECTA */}
+      <style>{`
+        @media print {
+          body * {
+            visibility: hidden;
+          }
+          #hoja-factura, #hoja-factura * {
+            visibility: visible;
+          }
+          #hoja-factura {
+            position: absolute;
+            left: 0;
+            top: 0;
+            width: 100% !important;
+            box-shadow: none !important;
+            padding: 20px !important;
+          }
+          * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
+        }
+      `}</style>
 
-  <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap' }}>
-    {/* OPCIÓN 1: CAMBIAR ESTADO (PAGADA / PENDIENTE) */}
-    <button
-      onClick={alternarEstado}
-      style={{
-        background: esPagada ? '#e11d48' : '#10b981',
-        color: '#fff',
-        border: 'none',
-        padding: '0.6rem 1.2rem',
-        borderRadius: '6px',
-        cursor: 'pointer',
-        fontWeight: 'bold'
-      }}
-    >
-      {esPagada ? 'Marcar como Pendiente ↩️' : 'Marcar como Pagada / Cobrada 💵'}
-    </button>
+      {/* BARRA SUPERIOR DE BOTONES */}
+      <div style={{ width: '100%', maxWidth: '850px', display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '1.5rem' }}>
+        <button onClick={() => navigate('/facturas/historial')} style={{ padding: '10px 18px', background: '#4a6572', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+          ⬅ Volver
+        </button>
 
-    {/* OPCIÓN 2: IMPRESIÓN RÁPIDA DE IMPRESORA / NAVEGADOR */}
-    <button
-      onClick={() => window.print()}
-      style={{ background: '#0284c7', color: '#fff', border: 'none', padding: '0.6rem 1.2rem', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
-    >
-      🖨️ Imprimir Directo
-    </button>
+        <button 
+          onClick={ejecutarImpresionDirecta}
+          style={{ padding: '10px 18px', background: '#00a8ff', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+        >
+          🖨️ Imprimir Directo
+        </button>
 
-    {/* OPCIÓN 3: GENERAR Y DESCARGAR ARCHIVO PDF */}
-    <button
-      onClick={() => navigate(`/facturas/${id}/imprimir`)}
-      style={{ background: '#2563eb', color: '#fff', border: 'none', padding: '0.6rem 1.2rem', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
-    >
-      📄 Ver / Descargar PDF
-    </button>
+        <button 
+          onClick={descargarPDF} 
+          style={{ padding: '10px 18px', background: '#27ae60', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+        >
+          📄 Ver / Descargar PDF
+        </button>
 
-    <button
-  onClick={copiarEnlaceDigital}
-  style={{ background: '#8b5cf6', color: '#fff', border: 'none', padding: '0.6rem 1.2rem', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
->
-  🔗 Copiar Enlace Digital
-</button>
+        <button 
+          onClick={() => {
+            navigator.clipboard.writeText(window.location.href);
+            alert('¡Enlace de la factura copiado al portapapeles!');
+          }} 
+          style={{ padding: '10px 18px', background: '#9b59b6', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+        >
+          🔗 Copiar Enlace Digital
+        </button>
 
-<button
-  onClick={enviarWhatsApp}
-  style={{ background: '#25d366', color: '#fff', border: 'none', padding: '0.6rem 1.2rem', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
->
-  💬 WhatsApp
-</button>
+        <button 
+          onClick={() => {
+            const msj = encodeURIComponent(`Hola ${factura.cliente_nombre}, adjunto el comprobante de venta #${factura.numero_factura} por un total de $${factura.monto}.`);
+            window.open(`https://wa.me/${factura.cliente_telefono || ''}?text=${msj}`, '_blank');
+          }} 
+          style={{ padding: '10px 18px', background: '#25D366', color: '#fff', border: 'none', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}
+        >
+          💬 WhatsApp
+        </button>
+      </div>
 
-  </div>
-</div>
-
-      {/* DOCUMENTO DE FACTURA */}
-      <div style={{ background: '#fff', padding: '2.5rem', borderRadius: '12px', boxShadow: '0 4px 15px rgba(0,0,0,0.08)', border: '1px solid #e2e8f0' }}>
-        
-        {/* Cabecera */}
-        <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #f1f5f9', paddingBottom: '1.5rem', marginBottom: '1.5rem' }}>
+      {/* PAPEL BLANCO FACTURA */}
+      <div 
+        id="hoja-factura"
+        ref={componenteRef} 
+        style={{ width: '100%', maxWidth: '850px', background: '#fff', padding: '40px', borderRadius: '12px', boxShadow: '0 8px 25px rgba(0,0,0,0.08)', minHeight: '1000px', boxSizing: 'border-box' }}
+      >
+        {/* CABECERA CON LOGO Y NÚMERO DE FACTURA */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', borderBottom: '1px solid #e1e8ed', paddingBottom: '20px', marginBottom: '25px' }}>
           <div>
-            <h1 style={{ margin: 0, color: '#0f172a', fontSize: '1.8rem' }}>GrandInvoice</h1>
-            <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.9rem' }}>Comprobante de Venta</p>
+            {logoUrl ? (
+              <img 
+                src={logoUrl} 
+                alt="Logo Empresa" 
+                style={{ maxHeight: '80px', maxWidth: '240px', objectFit: 'contain', marginBottom: '10px', display: 'block' }} 
+              />
+            ) : null}
+            <h1 style={{ color: '#1e272e', margin: 0, fontSize: '1.8rem', fontWeight: 'bold' }}>GrandInvoice</h1>
+            <p style={{ color: '#808e9b', margin: '4px 0 0 0', fontSize: '0.9rem' }}>Comprobante de Venta</p>
           </div>
+
           <div style={{ textAlign: 'right' }}>
-            <h2 style={{ margin: 0, color: '#2563eb' }}>{factura.numero_factura}</h2>
-            <p style={{ margin: '4px 0 0', color: '#64748b', fontSize: '0.9rem' }}>
-              Fecha: {new Date(factura.fecha_emision || factura.fecha_creacion).toLocaleDateString()}
-            </p>
-            <span
-              style={{
-                display: 'inline-block',
-                marginTop: '8px',
-                padding: '4px 12px',
-                borderRadius: '12px',
-                fontSize: '0.8rem',
-                fontWeight: 'bold',
-                backgroundColor: esPagada ? '#d1fae5' : '#ffedd5',
-                color: esPagada ? '#047857' : '#c2410c'
-              }}
-            >
-              {esPagada ? 'PAGADA' : 'PENDIENTE'}
+            <h2 style={{ color: '#00a8ff', margin: 0, fontSize: '1.6rem', fontWeight: 'bold' }}>#{factura.numero_factura}</h2>
+            <p style={{ margin: '4px 0 0 0', color: '#808e9b', fontSize: '0.85rem' }}>Fecha: {new Date(factura.fecha_emision).toLocaleDateString()}</p>
+            <span style={{ 
+              display: 'inline-block', 
+              marginTop: '8px', 
+              padding: '4px 12px', 
+              borderRadius: '12px', 
+              fontSize: '0.75rem', 
+              fontWeight: 'bold', 
+              backgroundColor: factura.estado === 'pagada' ? '#d4edda' : '#fff3cd',
+              color: factura.estado === 'pagada' ? '#155724' : '#856404',
+              textTransform: 'uppercase'
+            }}>
+              {factura.estado || 'PENDIENTE'}
             </span>
           </div>
         </div>
 
-        {/* Datos del Cliente */}
-        <div style={{ backgroundColor: '#f8fafc', padding: '1.2rem', borderRadius: '8px', marginBottom: '1.5rem' }}>
-          <h4 style={{ margin: '0 0 0.5rem 0', color: '#334155' }}>Facturado a:</h4>
-          <p style={{ margin: '0 0 0.2rem 0', fontWeight: 'bold', color: '#0f172a' }}>{factura.cliente_nombre}</p>
-          {factura.cliente_email && <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem' }}>✉️ {factura.cliente_email}</p>}
-          {factura.cliente_telefono && <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem' }}>📞 {factura.cliente_telefono}</p>}
-          {factura.cliente_direccion && <p style={{ margin: 0, color: '#64748b', fontSize: '0.9rem' }}>📍 {factura.cliente_direccion}</p>}
+        {/* DATOS DEL CLIENTE */}
+        <div style={{ backgroundColor: '#f8f9fa', padding: '18px', borderRadius: '8px', marginBottom: '25px' }}>
+          <strong style={{ display: 'block', color: '#2c3e50', fontSize: '0.85rem', textTransform: 'uppercase', marginBottom: '6px' }}>Facturado a:</strong>
+          <h3 style={{ margin: '0 0 4px 0', color: '#1e272e', fontSize: '1.1rem' }}>{factura.cliente_nombre}</h3>
+          <p style={{ margin: '0 0 2px 0', color: '#808e9b', fontSize: '0.9rem' }}>✉️ {factura.cliente_email}</p>
+          <p style={{ margin: 0, color: '#808e9b', fontSize: '0.9rem' }}>📞 {factura.cliente_telefono}</p>
         </div>
 
-        {/* Tabla de Items */}
-        <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '1.5rem' }}>
+        {/* TABLA DE ARTÍCULOS */}
+        <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '30px' }}>
           <thead>
-            <tr style={{ backgroundColor: '#f1f5f9', textTransform: 'uppercase', fontSize: '0.8rem', color: '#475569', textAlign: 'left' }}>
-              <th style={{ padding: '10px' }}>Descripción</th>
-              <th style={{ padding: '10px', textAlign: 'center' }}>Cant.</th>
-              <th style={{ padding: '10px', textAlign: 'right' }}>P. Unitario</th>
-              <th style={{ padding: '10px', textAlign: 'right' }}>Subtotal</th>
+            <tr style={{ backgroundColor: '#f1f2f6', color: '#485460', textTransform: 'uppercase', fontSize: '0.75rem', letterSpacing: '1px' }}>
+              <th style={{ padding: '12px', textAlign: 'left' }}>Descripción</th>
+              <th style={{ padding: '12px', textAlign: 'center' }}>Cant.</th>
+              <th style={{ padding: '12px', textAlign: 'right' }}>P. Unitario</th>
+              <th style={{ padding: '12px', textAlign: 'right' }}>Subtotal</th>
             </tr>
           </thead>
           <tbody>
             {factura.detalles && factura.detalles.length > 0 ? (
-              factura.detalles.map((det) => (
-                <tr key={det.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                  <td style={{ padding: '12px 10px', color: '#1e293b' }}>{det.descripcion}</td>
-                  <td style={{ padding: '12px 10px', textAlign: 'center', color: '#1e293b' }}>{det.cantidad}</td>
-                  <td style={{ padding: '12px 10px', textAlign: 'right', color: '#1e293b' }}>${Number(det.precio_unitario).toFixed(2)}</td>
-                  <td style={{ padding: '12px 10px', textAlign: 'right', fontWeight: 'bold', color: '#0f172a' }}>${Number(det.subtotal).toFixed(2)}</td>
+              factura.detalles.map(item => (
+                <tr key={item.id} style={{ borderBottom: '1px solid #f1f2f6' }}>
+                  <td style={{ padding: '14px 12px', color: '#1e272e', fontWeight: '500' }}>{item.descripcion}</td>
+                  <td style={{ padding: '14px 12px', textAlign: 'center', color: '#485460' }}>{item.cantidad}</td>
+                  <td style={{ padding: '14px 12px', textAlign: 'right', color: '#485460' }}>${item.precio_unitario}</td>
+                  <td style={{ padding: '14px 12px', textAlign: 'right', fontWeight: 'bold', color: '#1e272e' }}>${item.subtotal}</td>
                 </tr>
               ))
             ) : (
               <tr>
-                <td colSpan="4" style={{ padding: '15px', textAlign: 'center', color: '#94a3b8' }}>
-                  Sin ítems registrados en esta factura.
-                </td>
+                <td colSpan="4" style={{ padding: '20px', textAlign: 'center', color: '#808e9b' }}>Sin detalles registrados.</td>
               </tr>
             )}
           </tbody>
         </table>
 
-        {/* Total General */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', borderTop: '2px solid #e2e8f0', paddingTop: '1rem' }}>
+        {/* TOTALES */}
+        <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '20px' }}>
           <div style={{ textAlign: 'right' }}>
-            <span style={{ fontSize: '1.1rem', color: '#475569', fontWeight: 'bold' }}>TOTAL: </span>
-            <span style={{ fontSize: '1.8rem', color: '#0f172a', fontWeight: 'bold', marginLeft: '10px' }}>
-              ${Number(factura.monto).toFixed(2)}
-            </span>
+            <span style={{ fontSize: '1.1rem', fontWeight: 'bold', color: '#485460', marginRight: '15px' }}>TOTAL:</span>
+            <span style={{ fontSize: '1.8rem', fontWeight: '900', color: '#1e272e' }}>${factura.monto}</span>
           </div>
         </div>
+
       </div>
 
-      {/* Regla CSS para ocultar botones al imprimir */}
-      <style>{`
-        @media print {
-          .no-print { display: none !important; }
-          body { background: #fff !important; }
-        }
-      `}</style>
     </div>
   );
 }
