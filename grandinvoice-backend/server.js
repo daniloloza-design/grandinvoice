@@ -8,9 +8,9 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 
 app.use(cors());
-// POR ESTA (Aumenta el límite a 2 MB):
-app.use(express.json({ limit: '2mb' }));
-app.use(express.urlencoded({ limit: '2mb', extended: true }));
+// Límite de 50mb para soportar imágenes en Base64 sin romper la app
+app.use(express.json({ limit: '50mb' }));
+app.use(express.urlencoded({ limit: '50mb', extended: true }));
 
 // --- PUENTE A BANAHOSTING ---
 const pool = mysql.createPool({
@@ -24,6 +24,11 @@ const pool = mysql.createPool({
 });
 
 console.log('Motor MySQL de Banahosting listo y a la espera.');
+
+// Ruta raíz de verificación
+app.get('/', (req, res) => {
+    res.send('🚀 Servidor Backend GrandInvoice activo y funcionando correctamente.');
+});
 
 // Ruta de prueba
 app.get('/api/status', async (req, res) => {
@@ -58,7 +63,7 @@ const verificarToken = (req, res, next) => {
 };
 
 // ==========================================
-// RUTA DE REGISTRO MULTIUSUARIO (NUEVA)
+// RUTA DE REGISTRO MULTIUSUARIO
 // ==========================================
 app.post('/api/auth/registro', async (req, res) => {
   const { nombre_empresa, email, password, tipo_empresa } = req.body;
@@ -68,16 +73,13 @@ app.post('/api/auth/registro', async (req, res) => {
   }
 
   try {
-    // 1. Verificar si el correo ya existe
     const [existente] = await pool.query('SELECT id FROM usuarios WHERE email = ?', [email]);
     if (existente.length > 0) {
       return res.status(400).json({ mensaje: 'El correo electrónico ya está registrado.' });
     }
 
-    // 2. Encriptar contraseña
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    // 3. Insertar nuevo usuario en la base de datos de Banahosting
     const [resultado] = await pool.query(
       'INSERT INTO usuarios (nombre_empresa, email, password, tipo_empresa) VALUES (?, ?, ?, ?)',
       [nombre_empresa, email, hashedPassword, tipo_empresa || 'general']
@@ -85,7 +87,6 @@ app.post('/api/auth/registro', async (req, res) => {
 
     const nuevoUsuarioId = resultado.insertId;
 
-    // 4. Generar Token JWT automático
     const token = jwt.sign(
       { id: nuevoUsuarioId, email, nombre_empresa },
       process.env.JWT_SECRET,
@@ -217,7 +218,7 @@ app.get('/api/clientes', verificarToken, async (req, res) => {
         const usuario_id = req.usuario.id; 
 
         const [clientes] = await pool.query(
-            'SELECT * FROM clientes WHERE usuario_id = ? ORDER BY fecha_registro DESC',
+            'SELECT * FROM clientes WHERE usuario_id = ? ORDER BY id DESC',
             [usuario_id]
         );
 
@@ -278,27 +279,91 @@ app.delete('/api/clientes/:id', verificarToken, async (req, res) => {
     }
 });
 
-// --- RUTA: Crear Factura ---
+// RUTA: Crear Factura con soporte de decimales exactos
 app.post('/api/facturas', verificarToken, async (req, res) => {
-    try {
-        const { cliente_id, numero_factura, monto, fecha_emision } = req.body;
-        const usuario_id = req.usuario.id; 
+  const { 
+    numero_factura, 
+    cliente_id, 
+    cliente_nombre, 
+    cliente_email, 
+    cliente_telefono, 
+    cliente_direccion, 
+    detalles = [], 
+    impuesto_nombre = 'IVA',
+    impuesto_porcentaje = 0,
+    retencion_porcentaje = 0
+  } = req.body;
 
-        const [resultado] = await pool.query(
-            'INSERT INTO facturas (usuario_id, cliente_id, numero_factura, monto, fecha_emision) VALUES (?, ?, ?, ?, ?)',
-            [usuario_id, cliente_id, numero_factura, monto, fecha_emision]
-        );
+  const usuario_id = req.usuario.id;
 
-        res.status(201).json({
-            status: 'success',
-            message: '¡Factura creada exitosamente en GrandInvoice!',
-            facturaId: resultado.insertId
-        });
+  try {
+    const subtotalCalculado = detalles.reduce((acc, item) => {
+      const cant = Number(item.cantidad) || 0;
+      const precio = Number(item.precio_unitario) || 0;
+      return acc + (cant * precio);
+    }, 0);
 
-    } catch (error) {
-        console.error('Error al crear factura:', error);
-        res.status(500).json({ status: 'error', message: 'Error interno al guardar la factura' });
+    const porcImp = Number(impuesto_porcentaje) || 0;
+    const porcRet = Number(retencion_porcentaje) || 0;
+
+    const impuestoMontoCalculado = subtotalCalculado * (porcImp / 100);
+    const retencionMontoCalculada = subtotalCalculado * (porcRet / 100);
+    const totalNeto = subtotalCalculado + impuestoMontoCalculado - retencionMontoCalculada;
+
+    const queryFactura = `
+      INSERT INTO facturas 
+      (usuario_id, cliente_id, cliente_nombre, cliente_email, cliente_telefono, cliente_direccion, numero_factura, subtotal, impuesto_nombre, impuesto_porcentaje, impuesto_monto, retencion_monto, monto, total, fecha_emision, estado) 
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 'pendiente')
+    `;
+
+    const [result] = await pool.query(queryFactura, [
+      usuario_id,
+      cliente_id || null,
+      cliente_nombre,
+      cliente_email,
+      cliente_telefono,
+      cliente_direccion,
+      numero_factura,
+      subtotalCalculado.toFixed(2),
+      impuesto_nombre,
+      porcImp,
+      impuestoMontoCalculado.toFixed(2),
+      retencionMontoCalculada.toFixed(2),
+      totalNeto.toFixed(2),
+      totalNeto.toFixed(2)
+    ]);
+
+    const facturaId = result.insertId;
+
+    if (detalles.length > 0) {
+      const queryDetalles = `
+        INSERT INTO detalles_factura (factura_id, descripcion, cantidad, precio_unitario, subtotal)
+        VALUES ?
+      `;
+      const valoresDetalles = detalles.map(item => [
+        facturaId,
+        item.descripcion,
+        item.cantidad,
+        item.precio_unitario,
+        (Number(item.cantidad) * Number(item.precio_unitario)).toFixed(2)
+      ]);
+
+      await pool.query(queryDetalles, [valoresDetalles]);
     }
+
+    res.json({
+      status: 'success',
+      message: 'Factura registrada exitosamente',
+      facturaId
+    });
+
+  } catch (error) {
+    console.error('Error al guardar la factura en BD:', error);
+    res.status(500).json({ 
+      status: 'error', 
+      message: 'Error interno del servidor al procesar el comprobante' 
+    });
+  }
 });
 
 // --- RUTA: Obtener Facturas ---
@@ -309,9 +374,9 @@ app.get('/api/facturas', verificarToken, async (req, res) => {
         const [facturas] = await pool.query(
             `SELECT f.*, c.nombre AS cliente_nombre 
              FROM facturas f 
-             JOIN clientes c ON f.cliente_id = c.id 
+             LEFT JOIN clientes c ON f.cliente_id = c.id 
              WHERE f.usuario_id = ? 
-             ORDER BY f.fecha_creacion DESC`,
+             ORDER BY f.id DESC`,
             [usuario_id]
         );
 
@@ -399,7 +464,7 @@ app.get('/api/facturas/:id', verificarToken, async (req, res) => {
         const [facturaResult] = await pool.query(
             `SELECT f.*, c.nombre AS cliente_nombre, c.email AS cliente_email, c.telefono AS cliente_telefono, c.direccion AS cliente_direccion
              FROM facturas f
-             JOIN clientes c ON f.cliente_id = c.id
+             LEFT JOIN clientes c ON f.cliente_id = c.id
              WHERE f.id = ? AND f.usuario_id = ?`,
             [id, usuario_id]
         );
@@ -425,6 +490,39 @@ app.get('/api/facturas/:id', verificarToken, async (req, res) => {
         console.error('Error al obtener la factura completa:', error);
         res.status(500).json({ status: 'error', message: 'Error interno al cargar la factura' });
     }
+});
+
+// 1. OBTENER LA CONFIGURACIÓN FISCAL PREDETERMINADA DEL USUARIO
+app.get('/api/usuarios/configuracion-fiscal', verificarToken, async (req, res) => {
+  try {
+    const [rows] = await pool.query(
+      'SELECT impuesto_nombre, impuesto_porcentaje, retencion_porcentaje FROM usuarios WHERE id = ?',
+      [req.usuario.id]
+    );
+    if (rows.length > 0) {
+      res.json({ status: 'success', data: rows[0] });
+    } else {
+      res.json({ status: 'success', data: { impuesto_nombre: 'IVA', impuesto_porcentaje: 15.00, retencion_porcentaje: 0.00 } });
+    }
+  } catch (error) {
+    console.error('Error al obtener configuración fiscal:', error);
+    res.status(500).json({ status: 'error', message: 'Error interno al consultar perfil fiscal' });
+  }
+});
+
+// 2. ACTUALIZAR LA CONFIGURACIÓN FISCAL PREDETERMINADA
+app.put('/api/usuarios/configuracion-fiscal', verificarToken, async (req, res) => {
+  const { impuesto_nombre, impuesto_porcentaje, retencion_porcentaje } = req.body;
+  try {
+    await pool.query(
+      'UPDATE usuarios SET impuesto_nombre = ?, impuesto_porcentaje = ?, retencion_porcentaje = ? WHERE id = ?',
+      [impuesto_nombre, impuesto_porcentaje, retencion_porcentaje, req.usuario.id]
+    );
+    res.json({ status: 'success', message: 'Impuesto predeterminado actualizado correctamente' });
+  } catch (error) {
+    console.error('Error al guardar impuesto predeterminado:', error);
+    res.status(500).json({ status: 'error', message: 'Error al actualizar perfil fiscal' });
+  }
 });
 
 // --- MÓDULO DE PRODUCTOS ---
@@ -528,14 +626,12 @@ app.delete('/api/usuarios/me', verificarToken, async (req, res) => {
   try {
     await connection.beginTransaction();
 
-    // 1. Eliminar facturas y clientes vinculados
     await connection.query('DELETE FROM detalles_factura WHERE factura_id IN (SELECT id FROM facturas WHERE usuario_id = ?)', [usuario_id]);
     await connection.query('DELETE FROM facturas WHERE usuario_id = ?', [usuario_id]);
     await connection.query('DELETE FROM clientes WHERE usuario_id = ?', [usuario_id]);
     await connection.query('DELETE FROM productos WHERE usuario_id = ?', [usuario_id]);
     await connection.query('DELETE FROM plantillas WHERE usuario_id = ?', [usuario_id]);
 
-    // 2. Eliminar cuenta principal de usuario
     const [resultado] = await connection.query('DELETE FROM usuarios WHERE id = ?', [usuario_id]);
 
     await connection.commit();
