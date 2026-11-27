@@ -279,7 +279,7 @@ app.delete('/api/clientes/:id', verificarToken, async (req, res) => {
     }
 });
 
-// RUTA: Crear Factura con soporte de decimales exactos
+// RUTA: Crear Factura (Sanitizada contra undefined y logueo detallado de errores)
 app.post('/api/facturas', verificarToken, async (req, res) => {
   const { 
     numero_factura, 
@@ -316,16 +316,17 @@ app.post('/api/facturas', verificarToken, async (req, res) => {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 'pendiente')
     `;
 
+    // Sanitización estricta: NINGÚN parámetro puede ir como 'undefined' a mysql2
     const [result] = await pool.query(queryFactura, [
-      usuario_id,
+      usuario_id || null,
       cliente_id || null,
-      cliente_nombre,
-      cliente_email,
-      cliente_telefono,
-      cliente_direccion,
-      numero_factura,
+      cliente_nombre || '',
+      cliente_email || '',
+      cliente_telefono || '',
+      cliente_direccion || '',
+      numero_factura || `FAC-${Date.now()}`,
       subtotalCalculado.toFixed(2),
-      impuesto_nombre,
+      impuesto_nombre || 'IVA',
       porcImp,
       impuestoMontoCalculado.toFixed(2),
       retencionMontoCalculada.toFixed(2),
@@ -342,10 +343,10 @@ app.post('/api/facturas', verificarToken, async (req, res) => {
       `;
       const valoresDetalles = detalles.map(item => [
         facturaId,
-        item.descripcion,
-        item.cantidad,
-        item.precio_unitario,
-        (Number(item.cantidad) * Number(item.precio_unitario)).toFixed(2)
+        item.descripcion || '',
+        Number(item.cantidad) || 1,
+        Number(item.precio_unitario) || 0,
+        ((Number(item.cantidad) || 0) * (Number(item.precio_unitario) || 0)).toFixed(2)
       ]);
 
       await pool.query(queryDetalles, [valoresDetalles]);
@@ -358,10 +359,11 @@ app.post('/api/facturas', verificarToken, async (req, res) => {
     });
 
   } catch (error) {
-    console.error('Error al guardar la factura en BD:', error);
+    console.error('🔥 ERROR DETALLADO EN FACTURACIÓN:', error);
     res.status(500).json({ 
       status: 'error', 
-      message: 'Error interno del servidor al procesar el comprobante' 
+      message: 'Error interno del servidor al procesar el comprobante',
+      detalles_error: error.message
     });
   }
 });

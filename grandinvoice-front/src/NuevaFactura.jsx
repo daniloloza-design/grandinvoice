@@ -175,7 +175,7 @@ export default function NuevaFactura() {
         alert('¡Factura emitida exitosamente!');
         navigate(`/facturas/ver/${data.facturaId}`);
       } else {
-        alert(`Error: ${data.message || 'No se pudo guardar la factura'}`);
+        alert(`Error de Servidor: ${data.detalles_error || data.message}`);
       }
     } catch (err) {
       console.error('Error al emitir factura:', err);
