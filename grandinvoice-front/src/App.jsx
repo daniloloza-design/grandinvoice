@@ -58,7 +58,7 @@ export default function App() {
         </RutaProtegida>
       } />
 
-      <Route path="/plantillas/constructor" element={
+      <Route path="/constructor" element={
         <RutaProtegida>
           <ConstructorVisual />
         </RutaProtegida>
@@ -81,6 +81,18 @@ export default function App() {
           <VistaPreviaFactura />
         </RutaProtegida>
       } />
+
+      <Route path="/constructor" element={
+  <RutaProtegida>
+    <ConstructorVisual />
+  </RutaProtegida>
+} />
+
+<Route path="/plantillas/constructor" element={
+  <RutaProtegida>
+    <ConstructorVisual />
+  </RutaProtegida>
+} />
 
       {/* REDIRECCIÓN POR DEFECTO */}
       <Route path="*" element={<Navigate to="/" replace />} />

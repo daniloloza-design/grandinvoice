@@ -12,34 +12,82 @@ import { CSS } from '@dnd-kit/utilities';
 
 const ECOSISTEMAS = {
   transporte: [
-    { id: 'eco-t-1', tipo: 'cabecera', titulo: '🚚 Logo y Datos de la Flota' },
-    { id: 'eco-t-2', tipo: 'cliente', titulo: '🏢 Datos del Remitente / Consignatario' },
-    { id: 'eco-t-3', tipo: 'texto', titulo: '📍 Ruta y Detalles del Viaje (Origen - Destino)' },
-    { id: 'eco-t-4', tipo: 'tabla', titulo: '📦 Detalle de Carga y Fletes' },
-    { id: 'eco-t-5', tipo: 'totales', titulo: '💰 Subtotal y Total' },
-    { id: 'eco-t-6', tipo: 'terminos', titulo: '⚠️ Condiciones de Carga y Seguro' }
+    { tipo: 'cabecera', titulo: '🚚 Logo y Datos de la Flota' },
+    { tipo: 'cliente', titulo: '🏢 Remitente / Consignatario' },
+    { tipo: 'texto', titulo: '📍 Ruta: Origen - Destino / Guía de Remisión' },
+    { tipo: 'tabla', titulo: '📦 Detalle de Carga y Fletes' },
+    { tipo: 'totales', titulo: '💰 Subtotal y Total' },
+    { tipo: 'terminos', titulo: '⚠️ Condiciones de Carga y Seguro' }
   ],
-  medico: [
-    { id: 'eco-m-1', tipo: 'cabecera', titulo: '⚕️ Clínica / Doctor (Cabecera)' },
-    { id: 'eco-m-2', tipo: 'cliente', titulo: '👤 Datos del Paciente' },
-    { id: 'eco-m-3', tipo: 'tabla', titulo: '🩺 Procedimientos y Consultas' },
-    { id: 'eco-m-4', tipo: 'totales', titulo: '💰 Total a Pagar' },
-    { id: 'eco-m-5', tipo: 'firma', titulo: '✍️ Firma y Sello Médico' }
+  mecanica: [
+    { tipo: 'cabecera', titulo: '🚗 Taller Mecánico y Automotriz' },
+    { tipo: 'cliente', titulo: '👤 Datos del Propietario y Placa/VIN' },
+    { tipo: 'texto', titulo: '🛠️ Diagnóstico / Mano de Obra' },
+    { tipo: 'tabla', titulo: '⚙️ Lista de Repuestos e Insumos' },
+    { tipo: 'totales', titulo: '💰 Total a Pagar' },
+    { tipo: 'terminos', titulo: '📜 Garantía del Trabajo (km/días)' }
   ],
-  agencia: [
-    { id: 'eco-a-1', tipo: 'cabecera', titulo: '🎨 Logo de la Agencia' },
-    { id: 'eco-a-2', tipo: 'cliente', titulo: '💼 Datos del Cliente / Marca' },
-    { id: 'eco-a-3', tipo: 'texto', titulo: '🎯 Objetivo de la Campaña / Hitos' },
-    { id: 'eco-a-4', tipo: 'tabla', titulo: '📈 Servicios y Entregables' },
-    { id: 'eco-a-5', tipo: 'totales', titulo: '💰 Inversión Total' },
-    { id: 'eco-a-6', tipo: 'terminos', titulo: '⚠️ Términos de Propiedad Intelectual' }
+  restaurante: [
+    { tipo: 'cabecera', titulo: '🍽️ Restaurante / Café (Cabecera)' },
+    { tipo: 'cliente', titulo: '👤 Cliente / N° Mesa / Comanda' },
+    { tipo: 'tabla', titulo: '🍷 Consumos y Platos' },
+    { tipo: 'totales', titulo: '💰 Subtotal + Propina / Servicio' },
+    { tipo: 'terminos', titulo: '🙏 ¡Gracias por su preferencia!' }
   ],
-  tienda: [
-    { id: 'eco-s-1', tipo: 'cabecera', titulo: '🏪 Logo del Local' },
-    { id: 'eco-s-2', tipo: 'cliente', titulo: '👤 Cliente' },
-    { id: 'eco-s-3', tipo: 'tabla', titulo: '🛍️ Lista de Artículos' },
-    { id: 'eco-s-4', tipo: 'totales', titulo: '💰 Total' },
-    { id: 'eco-s-5', tipo: 'terminos', titulo: '⚠️ Política de Devoluciones (30 días)' }
+  panaderia: [
+    { tipo: 'cabecera', titulo: '🥖 Panadería y Pastelería' },
+    { tipo: 'cliente', titulo: '👤 Cliente y Fecha de Entrega Encargo' },
+    { tipo: 'tabla', titulo: '🎂 Pedido / Kilos / Unidades' },
+    { tipo: 'totales', titulo: '💰 Total y Anticipo/Abono' },
+    { tipo: 'terminos', titulo: '⚠️ Saldo pendiente contra entrega' }
+  ],
+  educacion: [
+    { tipo: 'cabecera', titulo: '🎓 Institución / Academia' },
+    { tipo: 'cliente', titulo: '👤 Nombre del Alumno / Nivel / Grado' },
+    { tipo: 'tabla', titulo: '📚 Matrícula, Mensualidad y Materiales' },
+    { tipo: 'totales', titulo: '💰 Monto Total Exonerado/Imponible' },
+    { tipo: 'firma', titulo: '✍️ Sello y Firma de Colecturía' }
+  ],
+  musica: [
+    { tipo: 'cabecera', titulo: '🎵 Artista / Eventos / Producción' },
+    { tipo: 'cliente', titulo: '💼 Empresario / Contratante' },
+    { tipo: 'texto', titulo: '🎪 Datos del Evento, Lugar y Horario' },
+    { tipo: 'tabla', titulo: '🎸 Show / Alquiler Equipos / Sets' },
+    { tipo: 'totales', titulo: '💰 Honorarios e Impuestos/Retención' }
+  ],
+  servicio_tecnico: [
+    { tipo: 'cabecera', titulo: '🛠️ Centro de Servicio Técnico' },
+    { tipo: 'cliente', titulo: '👤 Cliente / Orden N°' },
+    { tipo: 'texto', titulo: '💻 Equipo, Serie y Falla Reportada' },
+    { tipo: 'tabla', titulo: '🔧 Diagnóstico, Repuestos y Servicio' },
+    { tipo: 'totales', titulo: '💰 Total General' }
+  ],
+  salud_bienestar: [
+    { tipo: 'cabecera', titulo: '💈 Gym / Estética / Spa / Peluquería' },
+    { tipo: 'cliente', titulo: '👤 Socio / Cliente / N° Ficha' },
+    { tipo: 'tabla', titulo: '🏋️ Membresía / Tratamiento / Productos' },
+    { tipo: 'totales', titulo: '💰 Subtotal y Total' },
+    { tipo: 'terminos', titulo: '📅 Vencimiento de Membresía / Cita' }
+  ],
+  consultoria: [
+    { tipo: 'cabecera', titulo: '💼 Consultoría / Software / Profesional' },
+    { tipo: 'cliente', titulo: '🏢 Marca / Cliente Corporativo' },
+    { tipo: 'texto', titulo: '🎯 Hito del Proyecto / Horas Trabajadas' },
+    { tipo: 'tabla', titulo: '📈 Servicios y Entregables' },
+    { tipo: 'totales', titulo: '💰 Inversión Total + Retenciones' }
+  ],
+  retail: [
+    { tipo: 'cabecera', titulo: '🛍️ Tienda Comercial / Retail' },
+    { tipo: 'cliente', titulo: '👤 Cliente Registrado' },
+    { tipo: 'tabla', titulo: '📦 Artículos / SKU / Descuentos' },
+    { tipo: 'totales', titulo: '💰 Total Cobrado' },
+    { tipo: 'terminos', titulo: '⚠️ Política de Cambios (30 días)' }
+  ],
+  libre: [
+    { tipo: 'cabecera', titulo: '🖼️ Logo y Cabecera Abierta' },
+    { tipo: 'cliente', titulo: '👤 Datos del Cliente' },
+    { tipo: 'tabla', titulo: '📋 Detalles Libres' },
+    { tipo: 'totales', titulo: '💰 Subtotal y Total' }
   ]
 };
 
@@ -96,13 +144,18 @@ export default function ConstructorVisual() {
   );
 
   const cargarEcosistema = (claveIndustria) => {
-    setElementosLienzo(ECOSISTEMAS[claveIndustria]);
+    const plantilla = ECOSISTEMAS[claveIndustria] || ECOSISTEMAS.libre;
+    const itemsUnicos = plantilla.map((item, index) => ({
+      ...item,
+      id: `eco-${claveIndustria}-${Date.now()}-${index}`
+    }));
+    setElementosLienzo(itemsUnicos);
     setMostrarModalEcosistemas(false);
   };
 
   const manejarFinArrastre = (evento) => {
     const { active, over } = evento;
-    if (active.id !== over?.id) {
+    if (active && over && active.id !== over.id) {
       setElementosLienzo((items) => {
         const indiceViejo = items.findIndex(item => item.id === active.id);
         const indiceNuevo = items.findIndex(item => item.id === over.id);
@@ -144,7 +197,7 @@ export default function ConstructorVisual() {
           headers: { 'Authorization': `Bearer ${token}` }
         });
         const data = await respuesta.json();
-        if (respuesta.ok && data.status === 'success') {
+        if (respuesta.ok && data.status === 'success' && Array.isArray(data.data)) {
           setElementosLienzo(data.data);
         }
       } catch (error) {
@@ -188,44 +241,51 @@ export default function ConstructorVisual() {
     <div style={{ display: 'flex', height: '100vh', fontFamily: 'system-ui, sans-serif', backgroundColor: '#ecf0f1' }}>
       
       {/* LATERAL IZQUIERDO: HERRAMIENTAS */}
-      <div style={{ width: '250px', background: '#2c3e50', color: '#fff', padding: '1.5rem', display: 'flex', flexDirection: 'column' }}>
-        <button onClick={() => navigate('/')} style={{ background: 'transparent', color: '#bdc3c7', border: '1px solid #7f8c8d', padding: '0.5rem', borderRadius: '6px', cursor: 'pointer', marginBottom: '2rem' }}>
+      <div style={{ width: '270px', background: '#2c3e50', color: '#fff', padding: '1.5rem', display: 'flex', flexDirection: 'column', overflowY: 'auto' }}>
+        <button onClick={() => navigate('/')} style={{ background: 'transparent', color: '#bdc3c7', border: '1px solid #7f8c8d', padding: '0.5rem', borderRadius: '6px', cursor: 'pointer', marginBottom: '1.5rem' }}>
           ⬅ Volver al Panel
         </button>
         
         <button 
           onClick={guardarPlantilla} 
           disabled={guardando}
-          style={{ background: '#27ae60', color: '#fff', border: 'none', padding: '1rem', borderRadius: '8px', fontWeight: 'bold', cursor: guardando ? 'wait' : 'pointer', marginBottom: '2rem', boxShadow: '0 4px 10px rgba(39, 174, 96, 0.3)' }}
+          style={{ background: '#27ae60', color: '#fff', border: 'none', padding: '1rem', borderRadius: '8px', fontWeight: 'bold', cursor: guardando ? 'wait' : 'pointer', marginBottom: '1rem', boxShadow: '0 4px 10px rgba(39, 174, 96, 0.3)' }}
         >
           {guardando ? 'Guardando... ⏳' : '💾 Guardar Plantilla'}
         </button>
 
         <button 
           onClick={() => setMostrarModalEcosistemas(!mostrarModalEcosistemas)}
-          style={{ background: '#f39c12', color: '#fff', border: 'none', padding: '1rem', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', marginBottom: '2rem', boxShadow: '0 4px 10px rgba(243, 156, 18, 0.3)' }}
+          style={{ background: '#f39c12', color: '#fff', border: 'none', padding: '1rem', borderRadius: '8px', fontWeight: 'bold', cursor: 'pointer', marginBottom: '1.5rem', boxShadow: '0 4px 10px rgba(243, 156, 18, 0.3)' }}
         >
           🚀 Cargar Ecosistemas
         </button>
 
         {mostrarModalEcosistemas && (
-          <div style={{ background: '#1abc9c', padding: '1rem', borderRadius: '8px', marginBottom: '2rem' }}>
+          <div style={{ background: '#1abc9c', padding: '1rem', borderRadius: '8px', marginBottom: '1.5rem' }}>
             <h4 style={{ margin: '0 0 10px 0', color: '#fff', fontSize: '0.9rem' }}>Elige tu Industria:</h4>
             
-            <div onClick={() => cargarEcosistema('transporte')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>🚛 Logística y Transporte</div>
-            <div onClick={() => cargarEcosistema('medico')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>🩺 Sector Médico</div>
-            <div onClick={() => cargarEcosistema('agencia')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>🎨 Agencia Creativa</div>
-            <div onClick={() => cargarEcosistema('tienda')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>🏪 Tienda Retail</div>
+            <div onClick={() => cargarEcosistema('transporte')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>🚚 Logística y Transporte</div>
+            <div onClick={() => cargarEcosistema('mecanica')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>🚗 Taller Mecánico</div>
+            <div onClick={() => cargarEcosistema('restaurante')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>🍽️ Gastronomía / Restaurantes</div>
+            <div onClick={() => cargarEcosistema('panaderia')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>🥖 Panadería / Repostería</div>
+            <div onClick={() => cargarEcosistema('educacion')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>🎓 Educación / Academias</div>
+            <div onClick={() => cargarEcosistema('musica')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>🎵 Músicos / Eventos</div>
+            <div onClick={() => cargarEcosistema('servicio_tecnico')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>🛠️ Servicio Técnico</div>
+            <div onClick={() => cargarEcosistema('salud_bienestar')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>💈 Salud, Estética y Gym</div>
+            <div onClick={() => cargarEcosistema('consultoria')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>💼 Consultoría / Software</div>
+            <div onClick={() => cargarEcosistema('retail')} style={{ fontSize: '0.85rem', padding: '8px', background: 'rgba(0,0,0,0.1)', marginBottom: '5px', borderRadius: '4px', cursor: 'pointer' }}>🛍️ Retail / Tienda Minorista</div>
             
-            <div onClick={() => { setElementosLienzo([]); setMostrarModalEcosistemas(false); }} style={{ fontSize: '0.85rem', padding: '8px', background: '#e74c3c', marginTop: '15px', borderRadius: '4px', cursor: 'pointer', textAlign: 'center', fontWeight: 'bold' }}>✨ Lienzo en Blanco (DIY)</div>
+            <div onClick={() => cargarEcosistema('libre')} style={{ fontSize: '0.85rem', padding: '8px', background: '#34495e', marginTop: '10px', borderRadius: '4px', cursor: 'pointer', textAlign: 'center', fontWeight: 'bold' }}>🌐 Ecosistema Libre</div>
+            <div onClick={() => { setElementosLienzo([]); setMostrarModalEcosistemas(false); }} style={{ fontSize: '0.85rem', padding: '8px', background: '#e74c3c', marginTop: '5px', borderRadius: '4px', cursor: 'pointer', textAlign: 'center', fontWeight: 'bold' }}>✨ Lienzo en Blanco</div>
           </div>
         )}
 
         <h3 style={{ margin: '0 0 1rem 0', fontSize: '1.1rem' }}>Herramientas</h3>
         
-        <div onClick={() => agregarBloque('texto', '📝 Nuevo Texto')} style={{ background: '#34495e', padding: '1rem', borderRadius: '8px', marginBottom: '0.5rem', cursor: 'pointer' }}>+ Bloque de Texto</div>
-        <div onClick={() => agregarBloque('terminos', '⚠️ Términos y Notas')} style={{ background: '#34495e', padding: '1rem', borderRadius: '8px', marginBottom: '0.5rem', cursor: 'pointer' }}>+ Términos y Notas</div>
-        <div onClick={() => agregarBloque('firma', '✍️ Firma Digital')} style={{ background: '#34495e', padding: '1rem', borderRadius: '8px', marginBottom: '0.5rem', cursor: 'pointer' }}>+ Firma Digital</div>
+        <div onClick={() => agregarBloque('texto', '📝 Nuevo Texto')} style={{ background: '#34495e', padding: '0.8rem', borderRadius: '8px', marginBottom: '0.5rem', cursor: 'pointer' }}>+ Bloque de Texto</div>
+        <div onClick={() => agregarBloque('terminos', '⚠️ Términos y Notas')} style={{ background: '#34495e', padding: '0.8rem', borderRadius: '8px', marginBottom: '0.5rem', cursor: 'pointer' }}>+ Términos y Notas</div>
+        <div onClick={() => agregarBloque('firma', '✍️ Firma Digital')} style={{ background: '#34495e', padding: '0.8rem', borderRadius: '8px', marginBottom: '0.5rem', cursor: 'pointer' }}>+ Firma Digital</div>
       </div>
 
       {/* ÁREA CENTRAL: HOJA A4 */}
@@ -251,7 +311,7 @@ export default function ConstructorVisual() {
       </div>
 
       {/* LATERAL DERECHO: PROPIEDADES */}
-      <div style={{ width: '300px', background: '#fff', borderLeft: '1px solid #bdc3c7', padding: '1.5rem' }}>
+      <div style={{ width: '300px', background: '#fff', borderLeft: '1px solid #bdc3c7', padding: '1.5rem', overflowY: 'auto' }}>
         <h3 style={{ color: '#2c3e50', margin: '0 0 1.5rem 0' }}>Propiedades</h3>
 
         {bloqueSeleccionado ? (
