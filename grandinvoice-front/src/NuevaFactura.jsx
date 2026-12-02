@@ -1,8 +1,20 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+const TIPOS_DOCUMENTO = [
+  { id: 'factura', label: '📄 Factura (Invoice)', prefix: 'FAC' },
+  { id: 'cotizacion', label: '📋 Cotización / Estimado (Quote)', prefix: 'COT' },
+  { id: 'recibo', label: '🧾 Recibo de Pago (Receipt)', prefix: 'REC' },
+  { id: 'guia_entrega', label: '🚚 Guía de Entrega (Delivery Note)', prefix: 'GUI' },
+  { id: 'nota_credito', label: '💳 Nota de Crédito (Credit Memo)', prefix: 'NC' }
+];
+
 export default function NuevaFactura() {
   const navigate = useNavigate();
+  
+  // ESTADO DEL TIPO DE DOCUMENTO (MULTIDOCUMENTO)
+  const [tipoDocumento, setTipoDocumento] = useState('factura');
+
   const [clientes, setClientes] = useState([]);
   const [productosInventario, setProductosInventario] = useState([]);
   
@@ -23,6 +35,13 @@ export default function NuevaFactura() {
   ]);
 
   const [cargando, setCargando] = useState(false);
+
+  // Cambiar tipo de documento y actualizar prefijo del folio
+  const manejarCambioTipoDocumento = (nuevoTipo, prefijo) => {
+    setTipoDocumento(nuevoTipo);
+    const numAleatorio = Math.floor(1000 + Math.random() * 9000);
+    setNumeroFactura(`${prefijo}-${numAleatorio}`);
+  };
 
   // Cargar datos iniciales (Clientes, Productos e Impuesto Predeterminado)
   useEffect(() => {
@@ -122,7 +141,7 @@ export default function NuevaFactura() {
   const guardarFactura = async (e) => {
     e.preventDefault();
     if (!clienteSeleccionado) {
-      alert('Por favor selecciona un cliente antes de emitir la factura.');
+      alert('Por favor selecciona un cliente antes de emitir el documento.');
       return;
     }
 
@@ -134,7 +153,7 @@ export default function NuevaFactura() {
         'Authorization': `Bearer ${token}`
       };
 
-      // Si el usuario activó la casilla de recordar impuesto, lo actualizamos en la BD
+      // Guardar configuración fiscal si fue activada
       if (guardarComoPredeterminado) {
         await fetch('http://localhost:5000/api/usuarios/configuracion-fiscal', {
           method: 'PUT',
@@ -148,6 +167,7 @@ export default function NuevaFactura() {
       }
 
       const payload = {
+        tipo_documento: tipoDocumento,
         numero_factura: numeroFactura,
         cliente_id: clienteSeleccionado.id,
         cliente_nombre: clienteSeleccionado.nombre,
@@ -172,26 +192,59 @@ export default function NuevaFactura() {
 
       const data = await res.json();
       if (res.ok && data.status === 'success') {
-        alert('¡Factura emitida exitosamente!');
-        navigate(`/facturas/ver/${data.facturaId}`);
+        const docLabel = TIPOS_DOCUMENTO.find(d => d.id === tipoDocumento)?.label.split(' ')[1] || 'Documento';
+        alert(`¡${docLabel} emitido/a exitosamente!`);
+        navigate(`/factura/${data.facturaId}`);
       } else {
         alert(`Error de Servidor: ${data.detalles_error || data.message}`);
       }
     } catch (err) {
-      console.error('Error al emitir factura:', err);
+      console.error('Error al emitir documento:', err);
       alert('Error de conexión con el servidor.');
     } finally {
       setCargando(false);
     }
   };
 
+  const docActualObj = TIPOS_DOCUMENTO.find(d => d.id === tipoDocumento);
+
   return (
     <div style={{ padding: '2rem', backgroundColor: '#0a0915', minHeight: '100vh', color: '#ecf0f1', fontFamily: 'system-ui, sans-serif' }}>
       <div style={{ maxWidth: '950px', margin: '0 auto', background: '#16152b', padding: '30px', borderRadius: '12px', border: '1px solid #00f0ff33', boxShadow: '0 10px 30px rgba(0,240,255,0.1)' }}>
         
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px', borderBottom: '1px solid #2d2b52', paddingBottom: '15px' }}>
-          <h2 style={{ margin: 0, color: '#00f0ff', letterSpacing: '1px' }}>📄 EMITIR NUEVA FACTURA</h2>
-          <button onClick={() => navigate('/dashboard')} style={{ padding: '8px 16px', background: 'transparent', border: '1px solid #ff007f', color: '#ff007f', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+        {/* BARRA SUPERIOR DE SELECCIÓN DE TIPO DE DOCUMENTO */}
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '20px', paddingBottom: '15px', borderBottom: '1px solid #2d2b52' }}>
+          {TIPOS_DOCUMENTO.map((doc) => {
+            const activo = tipoDocumento === doc.id;
+            return (
+              <button
+                key={doc.id}
+                type="button"
+                onClick={() => manejarCambioTipoDocumento(doc.id, doc.prefix)}
+                style={{
+                  padding: '8px 14px',
+                  borderRadius: '20px',
+                  border: activo ? '1px solid #00f0ff' : '1px solid #2d2b52',
+                  background: activo ? 'rgba(0, 240, 255, 0.15)' : '#0a0915',
+                  color: activo ? '#00f0ff' : '#8f94fb',
+                  fontWeight: 'bold',
+                  cursor: 'pointer',
+                  fontSize: '0.82rem',
+                  boxShadow: activo ? '0 0 10px rgba(0,240,255,0.3)' : 'none',
+                  transition: 'all 0.2s ease'
+                }}
+              >
+                {doc.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
+          <h2 style={{ margin: 0, color: '#00f0ff', letterSpacing: '1px' }}>
+            {docActualObj?.label.toUpperCase() || 'EMITIR DOCUMENTO'}
+          </h2>
+          <button onClick={() => navigate('/')} style={{ padding: '8px 16px', background: 'transparent', border: '1px solid #ff007f', color: '#ff007f', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
             Cancelar
           </button>
         </div>
@@ -201,7 +254,7 @@ export default function NuevaFactura() {
           {/* CLIENTE Y NÚMERO */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '25px' }}>
             <div>
-              <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.85rem', color: '#8f94fb' }}>NÚMERO DE FACTURA</label>
+              <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.85rem', color: '#8f94fb' }}>FOLIO / NÚMERO</label>
               <input 
                 type="text" 
                 value={numeroFactura} 
@@ -410,7 +463,7 @@ export default function NuevaFactura() {
             disabled={cargando}
             style={{ width: '100%', marginTop: '30px', padding: '15px', background: 'linear-gradient(90deg, #00f0ff, #ff007f)', border: 'none', color: '#fff', fontWeight: 'bold', fontSize: '1.1rem', borderRadius: '8px', cursor: 'pointer', boxShadow: '0 4px 20px rgba(255,0,127,0.4)', textTransform: 'uppercase' }}
           >
-            {cargando ? 'Procesando comprobante...' : '🚀 Emitir y Guardar Factura'}
+            {cargando ? 'Procesando comprobante...' : `🚀 Emitir y Guardar ${docActualObj?.label.split(' ')[1] || 'Documento'}`}
           </button>
 
         </form>

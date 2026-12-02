@@ -279,9 +279,12 @@ app.delete('/api/clientes/:id', verificarToken, async (req, res) => {
     }
 });
 
-// RUTA: Crear Factura (Sanitizada contra undefined y logueo detallado de errores)
+// ==========================================
+// RUTA: CREAR FACTURA / MULTIDOCUMENTO (SOPORTE TIPO_DOCUMENTO)
+// ==========================================
 app.post('/api/facturas', verificarToken, async (req, res) => {
   const { 
+    tipo_documento, // <-- AHORA SÍ RECIBIMOS EL TIPO DE DOCUMENTO
     numero_factura, 
     cliente_id, 
     cliente_nombre, 
@@ -312,13 +315,14 @@ app.post('/api/facturas', verificarToken, async (req, res) => {
 
     const queryFactura = `
       INSERT INTO facturas 
-      (usuario_id, cliente_id, cliente_nombre, cliente_email, cliente_telefono, cliente_direccion, numero_factura, subtotal, impuesto_nombre, impuesto_porcentaje, impuesto_monto, retencion_monto, monto, total, fecha_emision, estado) 
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 'pendiente')
+      (usuario_id, tipo_documento, cliente_id, cliente_nombre, cliente_email, cliente_telefono, cliente_direccion, numero_factura, subtotal, impuesto_nombre, impuesto_porcentaje, impuesto_monto, retencion_monto, monto, total, fecha_emision, estado) 
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 'pendiente')
     `;
 
-    // Sanitización estricta: NINGÚN parámetro puede ir como 'undefined' a mysql2
+    // Sanitización estricta + inclusión de tipo_documento (default 'factura')
     const [result] = await pool.query(queryFactura, [
       usuario_id || null,
+      tipo_documento || 'factura',
       cliente_id || null,
       cliente_nombre || '',
       cliente_email || '',
@@ -354,7 +358,7 @@ app.post('/api/facturas', verificarToken, async (req, res) => {
 
     res.json({
       status: 'success',
-      message: 'Factura registrada exitosamente',
+      message: 'Documento registrado exitosamente',
       facturaId
     });
 
@@ -368,7 +372,7 @@ app.post('/api/facturas', verificarToken, async (req, res) => {
   }
 });
 
-// --- RUTA: Obtener Facturas ---
+// --- RUTA: Obtener Facturas / Comprobantes ---
 app.get('/api/facturas', verificarToken, async (req, res) => {
     try {
         const usuario_id = req.usuario.id; 
