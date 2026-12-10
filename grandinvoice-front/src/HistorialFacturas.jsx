@@ -56,19 +56,41 @@ export default function HistorialFacturas() {
     }
   };
 
-  // HELPER: NORMALIZA REGISTROS ANTIGUOS (SI ES NULL O VACÍO, ES FACTURA)
+  // NUEVA FUNCIÓN: CONVERTIR COTIZACIÓN A FACTURA EN 1 CLIC
+  const convertirAFactura = async (id) => {
+    if (!window.confirm('¿Deseas convertir esta cotización en una Factura oficialmente?')) return;
+
+    try {
+      const token = localStorage.getItem('token');
+      const respuesta = await fetch(`http://localhost:5000/api/facturas/${id}/convertir-factura`, {
+        method: 'PUT',
+        headers: { 'Authorization': `Bearer ${token}` }
+      });
+
+      const data = await respuesta.json();
+      if (respuesta.ok && data.status === 'success') {
+        alert(`¡Éxito! Cotización convertida a Factura con el número: ${data.nuevoNumero}`);
+        cargarFacturas();
+      } else {
+        alert('Error: ' + data.message);
+      }
+    } catch (error) {
+      console.error('Error al convertir cotización:', error);
+      alert('Error de conexión con el servidor.');
+    }
+  };
+
+  // HELPER: NORMALIZA REGISTROS ANTIGUOS
   const obtenerTipoDoc = (f) => (f.tipo_documento || 'factura').toLowerCase();
 
   // FILTRADO ROBUSTO COMBINADO
   const facturasFiltradas = facturas.filter((f) => {
     const tipoReal = obtenerTipoDoc(f);
     
-    // 1. Filtro por tipo de documento
     if (filtroTipo !== 'todos' && tipoReal !== filtroTipo.toLowerCase()) {
       return false;
     }
 
-    // 2. Filtro por estado (Pendiente / Pagada)
     const est = (f.estado || '').toLowerCase();
     if (filtroEstado === 'PENDIENTE' && est !== 'pendiente') return false;
     if (filtroEstado === 'PAGADA' && est !== 'pagada') return false;
@@ -254,6 +276,19 @@ export default function HistorialFacturas() {
                         >
                           👁️ Ver
                         </button>
+
+                        {/* BOTÓN EXCLUSIVO PARA CONVERTIR COTIZACIONES */}
+                        {tipoDoc === 'cotizacion' && (
+                          <button 
+                            onClick={() => convertirAFactura(fac.id)}
+                            style={{ 
+                              background: '#8e44ad', color: '#fff', border: 'none', padding: '0.5rem 0.8rem', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' 
+                            }}
+                          >
+                            ⚡ A Factura
+                          </button>
+                        )}
+
                         <button 
                           onClick={() => alternarEstado(fac.id, fac.estado)}
                           style={{ 

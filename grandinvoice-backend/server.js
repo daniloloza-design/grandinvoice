@@ -280,11 +280,11 @@ app.delete('/api/clientes/:id', verificarToken, async (req, res) => {
 });
 
 // ==========================================
-// RUTA: CREAR FACTURA / MULTIDOCUMENTO (SOPORTE TIPO_DOCUMENTO)
+// RUTA: CREAR FACTURA / MULTIDOCUMENTO
 // ==========================================
 app.post('/api/facturas', verificarToken, async (req, res) => {
   const { 
-    tipo_documento, // <-- AHORA SÍ RECIBIMOS EL TIPO DE DOCUMENTO
+    tipo_documento,
     numero_factura, 
     cliente_id, 
     cliente_nombre, 
@@ -319,7 +319,6 @@ app.post('/api/facturas', verificarToken, async (req, res) => {
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NOW(), 'pendiente')
     `;
 
-    // Sanitización estricta + inclusión de tipo_documento (default 'factura')
     const [result] = await pool.query(queryFactura, [
       usuario_id || null,
       tipo_documento || 'factura',
@@ -423,6 +422,42 @@ app.put('/api/facturas/:id/estado', verificarToken, async (req, res) => {
         console.error('Error al actualizar factura:', error);
         res.status(500).json({ status: 'error', message: 'Error interno al actualizar la factura' });
     }
+});
+
+// ==========================================
+// NUEVO: CONVERTIR COTIZACIÓN A FACTURA EN 1 CLIC
+// ==========================================
+app.put('/api/facturas/:id/convertir-factura', verificarToken, async (req, res) => {
+  try {
+    const { id } = req.params;
+    const usuario_id = req.usuario.id;
+    const nuevoNumeroFactura = `FAC-${Math.floor(1000 + Math.random() * 9000)}`;
+
+    const [resultado] = await pool.query(
+      `UPDATE facturas 
+       SET tipo_documento = 'factura', 
+           numero_factura = ? 
+       WHERE id = ? AND usuario_id = ? AND tipo_documento = 'cotizacion'`,
+      [nuevoNumeroFactura, id, usuario_id]
+    );
+
+    if (resultado.affectedRows === 0) {
+      return res.status(400).json({ 
+        status: 'error', 
+        message: 'No se pudo convertir: el comprobante no existe o no es una cotización.' 
+      });
+    }
+
+    res.json({
+      status: 'success',
+      message: '¡Cotización convertida en Factura exitosamente!',
+      nuevoNumero: nuevoNumeroFactura
+    });
+
+  } catch (error) {
+    console.error('Error al convertir cotización:', error);
+    res.status(500).json({ status: 'error', message: 'Error interno del servidor al convertir comprobante' });
+  }
 });
 
 // --- RUTA: Agregar Detalle a Factura ---
