@@ -709,6 +709,163 @@ app.put('/api/usuarios/perfil', verificarToken, async (req, res) => {
   }
 });
 
+// ==========================================
+// RUTA: MÓDULO DE REPORTES Y MÉTRICAS FINANCIERAS
+// ==========================================
+app.get('/api/reportes', verificarToken, async (req, res) => {
+  try {
+    const usuario_id = req.usuario.id;
+    const { inicio, fin } = req.query;
+
+    // Filtro dinámico de fechas (opcional)
+    let filtroFecha = '';
+    let filtroFechaF = '';
+    const paramsFecha = [];
+
+    if (inicio) {
+      filtroFecha += ' AND DATE(fecha_emision) >= ?';
+      filtroFechaF += ' AND DATE(f.fecha_emision) >= ?';
+      paramsFecha.push(inicio);
+    }
+    if (fin) {
+      filtroFecha += ' AND DATE(fecha_emision) <= ?';
+      filtroFechaF += ' AND DATE(f.fecha_emision) <= ?';
+      paramsFecha.push(fin);
+    }
+
+    const paramsBase = [usuario_id, ...paramsFecha];
+
+    // 1. Resumen ejecutivo (KPIs)
+    const [resumenRows] = await pool.query(
+      `SELECT
+        COALESCE(SUM(CASE WHEN COALESCE(NULLIF(tipo_documento, ''), 'factura') IN ('factura', 'recibo') AND LOWER(estado) = 'pagada' THEN COALESCE(monto, total, 0) ELSE 0 END), 0) AS total_cobrado,
+        COALESCE(SUM(CASE WHEN COALESCE(NULLIF(tipo_documento, ''), 'factura') IN ('factura', 'recibo') AND LOWER(estado) = 'pendiente' THEN COALESCE(monto, total, 0) ELSE 0 END), 0) AS total_pendiente,
+        COALESCE(SUM(CASE WHEN COALESCE(NULLIF(tipo_documento, ''), 'factura') IN ('factura', 'recibo') AND LOWER(estado) = 'pagada' THEN COALESCE(impuesto_monto, 0) ELSE 0 END), 0) AS impuesto_cobrado,
+        COALESCE(SUM(CASE WHEN COALESCE(NULLIF(tipo_documento, ''), 'factura') IN ('factura', 'recibo') AND LOWER(estado) = 'pagada' THEN COALESCE(retencion_monto, 0) ELSE 0 END), 0) AS retencion_acumulada,
+        COALESCE(SUM(CASE WHEN tipo_documento = 'nota_credito' THEN COALESCE(monto, total, 0) ELSE 0 END), 0) AS total_notas_credito,
+        COUNT(CASE WHEN COALESCE(NULLIF(tipo_documento, ''), 'factura') IN ('factura', 'recibo') THEN 1 END) AS cantidad_ventas,
+        COUNT(CASE WHEN tipo_documento = 'cotizacion' THEN 1 END) AS cantidad_cotizaciones,
+        COALESCE(SUM(CASE WHEN tipo_documento = 'cotizacion' THEN COALESCE(monto, total, 0) ELSE 0 END), 0) AS monto_cotizaciones
+      FROM facturas
+      WHERE usuario_id = ? ${filtroFecha}`,
+      paramsBase
+    );
+
+    const resumen = resumenRows[0];
+    const totalVentas = Number(resumen.total_cobrado) + Number(resumen.total_pendiente);
+    const cantidadVentas = Number(resumen.cantidad_ventas);
+    const ticketPromedio = cantidadVentas > 0 ? totalVentas / cantidadVentas : 0;
+
+    // 2. Tendencia de ventas por mes
+    const [ventasMensuales] = await pool.query(
+      `SELECT
+        DATE_FORMAT(fecha_emision, '%Y-%m') AS mes,
+        COALESCE(SUM(CASE WHEN LOWER(estado) = 'pagada' THEN COALESCE(monto, total, 0) ELSE 0 END), 0) AS cobrado,
+        COALESCE(SUM(CASE WHEN LOWER(estado) = 'pendiente' THEN COALESCE(monto, total, 0) ELSE 0 END), 0) AS pendiente
+      FROM facturas
+      WHERE usuario_id = ?
+        AND fecha_emision IS NOT NULL
+        AND COALESCE(NULLIF(tipo_documento, ''), 'factura') IN ('factura', 'recibo')
+        ${filtroFecha}
+      GROUP BY DATE_FORMAT(fecha_emision, '%Y-%m')
+      ORDER BY mes ASC`,
+      paramsBase
+    );
+
+    // 3. Top 5 Clientes que más facturan
+    const [topClientes] = await pool.query(
+      `SELECT
+        cliente,
+        COUNT(*) AS documentos,
+        COALESCE(SUM(monto_real), 0) AS total_facturado,
+        COALESCE(SUM(monto_pagado), 0) AS total_pagado
+      FROM (
+        SELECT
+          COALESCE(NULLIF(TRIM(c.nombre), ''), NULLIF(TRIM(f.cliente_nombre), ''), CONCAT('Cliente #', COALESCE(f.cliente_id, 0))) AS cliente,
+          COALESCE(f.monto, f.total, 0) AS monto_real,
+          CASE WHEN LOWER(f.estado) = 'pagada' THEN COALESCE(f.monto, f.total, 0) ELSE 0 END AS monto_pagado
+        FROM facturas f
+        LEFT JOIN clientes c ON f.cliente_id = c.id
+        WHERE f.usuario_id = ?
+          AND COALESCE(NULLIF(f.tipo_documento, ''), 'factura') IN ('factura', 'recibo')
+          ${filtroFechaF}
+      ) AS sub_clientes
+      GROUP BY cliente
+      ORDER BY total_facturado DESC
+      LIMIT 5`,
+      paramsBase
+    );
+
+    // 4. Top 5 Productos / Servicios más vendidos
+    const [topProductos] = await pool.query(
+      `SELECT
+        producto,
+        COALESCE(SUM(cantidad), 0) AS unidades,
+        COALESCE(SUM(subtotal), 0) AS ingresos
+      FROM (
+        SELECT
+          COALESCE(NULLIF(TRIM(d.descripcion), ''), 'Sin descripción') AS producto,
+          COALESCE(d.cantidad, 0) AS cantidad,
+          COALESCE(d.subtotal, 0) AS subtotal
+        FROM detalles_factura d
+        INNER JOIN facturas f ON d.factura_id = f.id
+        WHERE f.usuario_id = ?
+          AND COALESCE(NULLIF(f.tipo_documento, ''), 'factura') IN ('factura', 'recibo')
+          ${filtroFechaF}
+      ) AS sub_productos
+      GROUP BY producto
+      ORDER BY ingresos DESC
+      LIMIT 5`,
+      paramsBase
+    );
+
+    // 5. Listado detallado para exportar a Excel (CSV)
+    const [documentosCsv] = await pool.query(
+      `SELECT
+        f.numero_factura,
+        COALESCE(NULLIF(f.tipo_documento, ''), 'factura') AS tipo_documento,
+        f.fecha_emision,
+        COALESCE(NULLIF(TRIM(c.nombre), ''), NULLIF(TRIM(f.cliente_nombre), ''), CONCAT('Cliente #', COALESCE(f.cliente_id, 0))) AS cliente,
+        COALESCE(f.subtotal, 0) AS subtotal,
+        COALESCE(f.impuesto_nombre, 'Impuesto') AS impuesto_nombre,
+        COALESCE(f.impuesto_porcentaje, 0) AS impuesto_porcentaje,
+        COALESCE(f.impuesto_monto, 0) AS impuesto_monto,
+        COALESCE(f.retencion_monto, 0) AS retencion_monto,
+        COALESCE(f.monto, f.total, 0) AS total,
+        f.estado
+      FROM facturas f
+      LEFT JOIN clientes c ON f.cliente_id = c.id
+      WHERE f.usuario_id = ? ${filtroFechaF}
+      ORDER BY f.fecha_emision DESC, f.id DESC`,
+      paramsBase
+    );
+
+    res.json({
+      status: 'success',
+      data: {
+        resumen: {
+          total_cobrado: Number(resumen.total_cobrado),
+          total_pendiente: Number(resumen.total_pendiente),
+          impuesto_cobrado: Number(resumen.impuesto_cobrado),
+          retencion_acumulada: Number(resumen.retencion_acumulada),
+          total_notas_credito: Number(resumen.total_notas_credito),
+          cantidad_ventas: cantidadVentas,
+          ticket_promedio: ticketPromedio,
+          cantidad_cotizaciones: Number(resumen.cantidad_cotizaciones),
+          monto_cotizaciones: Number(resumen.monto_cotizaciones)
+        },
+        ventasMensuales,
+        topClientes,
+        topProductos,
+        documentosCsv
+      }
+    });
+  } catch (error) {
+    console.error('Error al generar reportes:', error);
+    res.status(500).json({ status: 'error', message: 'Error interno al calcular los reportes' });
+  }
+});
+
 // --- ARRANCAR SERVIDOR ---
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {

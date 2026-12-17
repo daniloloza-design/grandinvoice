@@ -119,6 +119,14 @@ export default function Dashboard({ onLogout }) {
             📊 Historial Finanzas
           </button>
 
+          {/* BOTÓN NUEVO: REPORTES Y MÉTRICAS */}
+          <button 
+            onClick={() => navigate('/reportes')}
+            style={{ background: '#16a085', color: '#fff', border: 'none', padding: '0.8rem 1.5rem', borderRadius: '10px', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 4px 10px rgba(22, 160, 133, 0.3)' }}
+          >
+            📈 Reportes
+          </button>
+
           <button 
             onClick={() => navigate('/plantillas/constructor')}
             style={{ background: '#34495e', color: '#fff', border: 'none', padding: '0.8rem 1.5rem', borderRadius: '10px', fontWeight: 'bold', cursor: 'pointer', boxShadow: '0 4px 10px rgba(52, 73, 94, 0.3)' }}

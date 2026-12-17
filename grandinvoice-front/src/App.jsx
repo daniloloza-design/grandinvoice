@@ -10,6 +10,7 @@ import VistaPreviaFactura from './VistaPreviaFactura';
 import DetalleFactura from './DetalleFactura';
 import FacturaPublica from './FacturaPublica';
 import Registro from './components/Registro';
+import Reportes from './Reportes';
 
 const RutaProtegida = ({ children }) => {
   const token = localStorage.getItem('token');
@@ -93,6 +94,8 @@ export default function App() {
     <ConstructorVisual />
   </RutaProtegida>
 } />
+
+<Route path="/reportes" element={<Reportes />} />
 
       {/* REDIRECCIÓN POR DEFECTO */}
       <Route path="*" element={<Navigate to="/" replace />} />
