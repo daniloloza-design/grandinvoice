@@ -2,472 +2,666 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 const TIPOS_DOCUMENTO = [
-  { id: 'factura', label: '📄 Factura (Invoice)', prefix: 'FAC' },
-  { id: 'cotizacion', label: '📋 Cotización / Estimado (Quote)', prefix: 'COT' },
-  { id: 'recibo', label: '🧾 Recibo de Pago (Receipt)', prefix: 'REC' },
-  { id: 'guia_entrega', label: '🚚 Guía de Entrega (Delivery Note)', prefix: 'GUI' },
-  { id: 'nota_credito', label: '💳 Nota de Crédito (Credit Memo)', prefix: 'NC' }
+  { id: 'factura', prefijo: 'FAC', icono: '📄', etiqueta: 'Factura', sub: 'Invoice' },
+  { id: 'cotizacion', prefijo: 'COT', icono: '📋', etiqueta: 'Cotización / Estimado', sub: 'Quote' },
+  { id: 'recibo', prefijo: 'REC', icono: '🧾', etiqueta: 'Recibo de Pago', sub: 'Receipt' },
+  { id: 'guia_entrega', prefijo: 'GUI', icono: '🚚', etiqueta: 'Guía de Entrega', sub: 'Delivery Note' },
+  { id: 'nota_credito', prefijo: 'NC', icono: '💳', etiqueta: 'Nota de Crédito', sub: 'Credit Memo' }
 ];
+
+const generarFolio = (prefijo) => `${prefijo}-${Math.floor(1000 + Math.random() * 9000)}`;
 
 export default function NuevaFactura() {
   const navigate = useNavigate();
-  
-  // ESTADO DEL TIPO DE DOCUMENTO (MULTIDOCUMENTO)
+
   const [tipoDocumento, setTipoDocumento] = useState('factura');
-
-  const [clientes, setClientes] = useState([]);
-  const [productosInventario, setProductosInventario] = useState([]);
-  
+  const [numeroFactura, setNumeroFactura] = useState(() => generarFolio('FAC'));
   const [clienteId, setClienteId] = useState('');
-  const [clienteSeleccionado, setClienteSeleccionado] = useState(null);
-  
-  const [numeroFactura, setNumeroFactura] = useState(`FAC-${Math.floor(1000 + Math.random() * 9000)}`);
-  
-  // ESTADOS DE IMPUESTOS (Se cargan dinámicamente de la BD)
-  const [impuestoNombre, setImpuestoNombre] = useState('IVA');
-  const [impuestoPorcentaje, setImpuestoPorcentaje] = useState(15);
-  const [retencionPorcentaje, setRetencionPorcentaje] = useState(0);
-  const [guardarComoPredeterminado, setGuardarComoPredeterminado] = useState(false);
+  const [clientes, setClientes] = useState([]);
+  const [productos, setProductos] = useState([]);
 
-  // DETALLES Y PRODUCTOS
   const [detalles, setDetalles] = useState([
-    { id: Date.now(), producto_id: '', descripcion: '', cantidad: 1, precio_unitario: 0 }
+    { producto_id: '', descripcion: '', cantidad: 1, precio_unitario: 0 }
   ]);
 
-  const [cargando, setCargando] = useState(false);
+  const [impuestoNombre, setImpuestoNombre] = useState('IVA');
+  const [impuestoPorcentaje, setImpuestoPorcentaje] = useState(0);
+  const [retencionPorcentaje, setRetencionPorcentaje] = useState(0);
 
-  // Cambiar tipo de documento y actualizar prefijo del folio
-  const manejarCambioTipoDocumento = (nuevoTipo, prefijo) => {
-    setTipoDocumento(nuevoTipo);
-    const numAleatorio = Math.floor(1000 + Math.random() * 9000);
-    setNumeroFactura(`${prefijo}-${numAleatorio}`);
-  };
+  const [guardando, setGuardando] = useState(false);
+  const [guardandoFiscal, setGuardandoFiscal] = useState(false);
 
-  // Cargar datos iniciales (Clientes, Productos e Impuesto Predeterminado)
   useEffect(() => {
+    const token = localStorage.getItem('token');
+    const headers = { Authorization: `Bearer ${token}` };
+
     const cargarDatosIniciales = async () => {
       try {
-        const token = localStorage.getItem('token');
-        const headers = { 'Authorization': `Bearer ${token}` };
+        const [resClientes, resProductos, resFiscal] = await Promise.all([
+          fetch('http://localhost:5000/api/clientes', { headers }),
+          fetch('http://localhost:5000/api/productos', { headers }),
+          fetch('http://localhost:5000/api/usuarios/configuracion-fiscal', { headers })
+        ]);
 
-        // 1. Cargar Clientes
-        const resClientes = await fetch('http://localhost:5000/api/clientes', { headers });
         const dataClientes = await resClientes.json();
         if (resClientes.ok && dataClientes.status === 'success') {
-          setClientes(dataClientes.data);
+          setClientes(dataClientes.data || []);
         }
 
-        // 2. Cargar Inventario
-        const resProductos = await fetch('http://localhost:5000/api/productos', { headers });
         const dataProductos = await resProductos.json();
         if (resProductos.ok && dataProductos.status === 'success') {
-          setProductosInventario(dataProductos.data || []);
+          setProductos(dataProductos.data || []);
         }
 
-        // 3. Cargar Impuesto Guardado del Usuario
-        const resConfig = await fetch('http://localhost:5000/api/usuarios/configuracion-fiscal', { headers });
-        const dataConfig = await resConfig.json();
-        if (resConfig.ok && dataConfig.status === 'success' && dataConfig.data) {
-          if (dataConfig.data.impuesto_nombre) setImpuestoNombre(dataConfig.data.impuesto_nombre);
-          if (dataConfig.data.impuesto_porcentaje !== undefined) setImpuestoPorcentaje(dataConfig.data.impuesto_porcentaje);
-          if (dataConfig.data.retencion_porcentaje !== undefined) setRetencionPorcentaje(dataConfig.data.retencion_porcentaje);
+        const dataFiscal = await resFiscal.json();
+        if (resFiscal.ok && dataFiscal.status === 'success' && dataFiscal.data) {
+          setImpuestoNombre(dataFiscal.data.impuesto_nombre || 'IVA');
+          setImpuestoPorcentaje(Number(dataFiscal.data.impuesto_porcentaje) || 0);
+          setRetencionPorcentaje(Number(dataFiscal.data.retencion_porcentaje) || 0);
         }
-      } catch (err) {
-        console.error('Error al cargar datos de inicio:', err);
+      } catch (error) {
+        console.error('Error cargando datos del formulario:', error);
       }
     };
+
     cargarDatosIniciales();
   }, []);
 
-  const manejarCambioCliente = (e) => {
-    const id = e.target.value;
-    setClienteId(id);
-    const cli = clientes.find(c => c.id.toString() === id.toString());
-    setClienteSeleccionado(cli || null);
+  const cambiarTipoDocumento = (nuevoTipo) => {
+    setTipoDocumento(nuevoTipo.id);
+    setNumeroFactura((actual) => {
+      const partes = actual.split('-');
+      const sufijo = partes.length > 1 ? partes[1] : Math.floor(1000 + Math.random() * 9000);
+      return `${nuevoTipo.prefijo}-${sufijo}`;
+    });
   };
 
-  const agregarFila = () => {
-    setDetalles([...detalles, { id: Date.now(), producto_id: '', descripcion: '', cantidad: 1, precio_unitario: 0 }]);
-  };
+  const seleccionarProductoFila = (index, prodId) => {
+    const nuevos = [...detalles];
+    if (!prodId) {
+      nuevos[index].producto_id = '';
+      setDetalles(nuevos);
+      return;
+    }
 
-  const eliminarFila = (id) => {
-    if (detalles.length > 1) {
-      setDetalles(detalles.filter(item => item.id !== id));
+    const encontrado = productos.find((p) => String(p.id) === String(prodId));
+    if (encontrado) {
+      nuevos[index] = {
+        ...nuevos[index],
+        producto_id: encontrado.id,
+        descripcion: encontrado.nombre,
+        precio_unitario: Number(encontrado.precio) || 0
+      };
+      setDetalles(nuevos);
     }
   };
 
-  const seleccionarProductoInventario = (idFila, productoId) => {
-    const prodEncontrado = productosInventario.find(p => p.id.toString() === productoId.toString());
-    
-    setDetalles(detalles.map(item => {
-      if (item.id === idFila) {
-        if (prodEncontrado) {
-          return {
-            ...item,
-            producto_id: prodEncontrado.id,
-            descripcion: prodEncontrado.nombre || prodEncontrado.descripcion || '',
-            precio_unitario: prodEncontrado.precio || prodEncontrado.precio_unitario || 0
-          };
-        }
-        return { ...item, producto_id: '' };
-      }
-      return item;
-    }));
+  const actualizarFila = (index, campo, valor) => {
+    const nuevos = [...detalles];
+    nuevos[index][campo] = valor;
+    setDetalles(nuevos);
   };
 
-  const actualizarFila = (id, campo, valor) => {
-    setDetalles(detalles.map(item => {
-      if (item.id === id) {
-        return { ...item, [campo]: valor };
-      }
-      return item;
-    }));
+  const agregarFila = () => {
+    setDetalles([
+      ...detalles,
+      { producto_id: '', descripcion: '', cantidad: 1, precio_unitario: 0 }
+    ]);
   };
 
-  // CÁLCULOS MATEMÁTICOS
+  const eliminarFila = (index) => {
+    if (detalles.length === 1) {
+      setDetalles([{ producto_id: '', descripcion: '', cantidad: 1, precio_unitario: 0 }]);
+      return;
+    }
+    setDetalles(detalles.filter((_, i) => i !== index));
+  };
+
+  const guardarImpuestoPredeterminado = async () => {
+    setGuardandoFiscal(true);
+    try {
+      const token = localStorage.getItem('token');
+      const res = await fetch('http://localhost:5000/api/usuarios/configuracion-fiscal', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          impuesto_nombre: impuestoNombre,
+          impuesto_porcentaje: Number(impuestoPorcentaje) || 0,
+          retencion_porcentaje: Number(retencionPorcentaje) || 0
+        })
+      });
+      const data = await res.json();
+      if (res.ok && data.status === 'success') {
+        alert('Configuración fiscal guardada como predeterminada.');
+      } else {
+        alert(data.message || 'No se pudo guardar la configuración.');
+      }
+    } catch (error) {
+      console.error(error);
+      alert('Error de conexión con el servidor.');
+    } finally {
+      setGuardandoFiscal(false);
+    }
+  };
+
+  // Cálculos financieros en tiempo real
   const subtotal = detalles.reduce((acc, item) => {
-    const cant = Number(item.cantidad) || 0;
-    const precio = Number(item.precio_unitario) || 0;
-    return acc + (cant * precio);
+    return acc + (Number(item.cantidad) || 0) * (Number(item.precio_unitario) || 0);
   }, 0);
 
-  const porcImp = Number(impuestoPorcentaje) || 0;
-  const porcRet = Number(retencionPorcentaje) || 0;
+  const montoImpuesto = subtotal * ((Number(impuestoPorcentaje) || 0) / 100);
+  const montoRetencion = subtotal * ((Number(retencionPorcentaje) || 0) / 100);
+  const totalNeto = subtotal + montoImpuesto - montoRetencion;
 
-  const montoImpuesto = subtotal * (porcImp / 100);
-  const montoRetencion = subtotal * (porcRet / 100);
-  const totalFinal = subtotal + montoImpuesto - montoRetencion;
-
-  const guardarFactura = async (e) => {
+  const emitirComprobante = async (e) => {
     e.preventDefault();
-    if (!clienteSeleccionado) {
+
+    if (!clienteId) {
       alert('Por favor selecciona un cliente antes de emitir el documento.');
       return;
     }
 
-    setCargando(true);
+    const itemsValidos = detalles.filter((d) => (d.descripcion || '').trim() !== '');
+    if (itemsValidos.length === 0) {
+      alert('Agrega al menos un artículo o servicio con descripción.');
+      return;
+    }
+
+    const clienteObj = clientes.find((c) => String(c.id) === String(clienteId)) || {};
+
+    setGuardando(true);
     try {
       const token = localStorage.getItem('token');
-      const headers = {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-      };
-
-      // Guardar configuración fiscal si fue activada
-      if (guardarComoPredeterminado) {
-        await fetch('http://localhost:5000/api/usuarios/configuracion-fiscal', {
-          method: 'PUT',
-          headers,
-          body: JSON.stringify({
-            impuesto_nombre: impuestoNombre,
-            impuesto_porcentaje: porcImp,
-            retencion_porcentaje: porcRet
-          })
-        });
-      }
-
-      const payload = {
-        tipo_documento: tipoDocumento,
-        numero_factura: numeroFactura,
-        cliente_id: clienteSeleccionado.id,
-        cliente_nombre: clienteSeleccionado.nombre,
-        cliente_email: clienteSeleccionado.email,
-        cliente_telefono: clienteSeleccionado.telefono,
-        cliente_direccion: clienteSeleccionado.direccion,
-        impuesto_nombre: impuestoNombre,
-        impuesto_porcentaje: porcImp,
-        retencion_porcentaje: porcRet,
-        detalles: detalles.map(d => ({
-          descripcion: d.descripcion,
-          cantidad: Number(d.cantidad),
-          precio_unitario: Number(d.precio_unitario)
-        }))
-      };
-
       const res = await fetch('http://localhost:5000/api/facturas', {
         method: 'POST',
-        headers,
-        body: JSON.stringify(payload)
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          tipo_documento: tipoDocumento,
+          numero_factura: numeroFactura.trim(),
+          cliente_id: clienteObj.id || clienteId,
+          cliente_nombre: clienteObj.nombre || '',
+          cliente_email: clienteObj.email || '',
+          cliente_telefono: clienteObj.telefono || '',
+          cliente_direccion: clienteObj.direccion || '',
+          detalles: itemsValidos.map((item) => ({
+            descripcion: item.descripcion.trim(),
+            cantidad: Number(item.cantidad) || 1,
+            precio_unitario: Number(item.precio_unitario) || 0
+          })),
+          impuesto_nombre: impuestoNombre.trim() || 'IVA',
+          impuesto_porcentaje: Number(impuestoPorcentaje) || 0,
+          retencion_porcentaje: Number(retencionPorcentaje) || 0
+        })
       });
 
       const data = await res.json();
       if (res.ok && data.status === 'success') {
-        const docLabel = TIPOS_DOCUMENTO.find(d => d.id === tipoDocumento)?.label.split(' ')[1] || 'Documento';
-        alert(`¡${docLabel} emitido/a exitosamente!`);
-        navigate(`/factura/${data.facturaId}`);
+        if (data.facturaId) {
+          navigate(`/factura/${data.facturaId}`);
+        } else {
+          navigate('/facturas/historial');
+        }
       } else {
-        alert(`Error de Servidor: ${data.detalles_error || data.message}`);
+        alert('Error al emitir: ' + (data.message || 'Verifica los datos'));
       }
-    } catch (err) {
-      console.error('Error al emitir documento:', err);
+    } catch (error) {
+      console.error('Error al guardar documento:', error);
       alert('Error de conexión con el servidor.');
     } finally {
-      setCargando(false);
+      setGuardando(false);
     }
   };
 
-  const docActualObj = TIPOS_DOCUMENTO.find(d => d.id === tipoDocumento);
+  const docActual = TIPOS_DOCUMENTO.find((t) => t.id === tipoDocumento) || TIPOS_DOCUMENTO[0];
+
+  const inputStyle = {
+    width: '100%',
+    padding: '0.68rem 0.85rem',
+    borderRadius: '8px',
+    border: '1px solid var(--border-strong)',
+    background: 'var(--bg-surface)',
+    color: 'var(--text-main)',
+    fontFamily: 'var(--font-body)',
+    fontSize: '0.92rem',
+    outline: 'none'
+  };
+
+  const labelStyle = {
+    display: 'block',
+    fontFamily: 'var(--font-mono)',
+    fontSize: '0.73rem',
+    fontWeight: 700,
+    textTransform: 'uppercase',
+    letterSpacing: '0.05em',
+    color: 'var(--text-muted)',
+    marginBottom: '0.4rem'
+  };
 
   return (
-    <div style={{ padding: '2rem', backgroundColor: '#0a0915', minHeight: '100vh', color: '#ecf0f1', fontFamily: 'system-ui, sans-serif' }}>
-      <div style={{ maxWidth: '950px', margin: '0 auto', background: '#16152b', padding: '30px', borderRadius: '12px', border: '1px solid #00f0ff33', boxShadow: '0 10px 30px rgba(0,240,255,0.1)' }}>
-        
-        {/* BARRA SUPERIOR DE SELECCIÓN DE TIPO DE DOCUMENTO */}
-        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginBottom: '20px', paddingBottom: '15px', borderBottom: '1px solid #2d2b52' }}>
+    <div style={{ maxWidth: '1080px', margin: '0 auto' }}>
+      {/* HOJA PRINCIPAL DE TRABAJO */}
+      <form
+        onSubmit={emitirComprobante}
+        style={{
+          background: 'var(--bg-surface)',
+          border: '1px solid var(--border-color)',
+          borderTop: '4px solid var(--accent)',
+          borderRadius: 'var(--radius-card)',
+          boxShadow: 'var(--shadow-tactile)',
+          padding: '1.75rem'
+        }}
+      >
+        {/* SELECTOR DE TIPO DE DOCUMENTO */}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.55rem', marginBottom: '1.5rem', paddingBottom: '1.25rem', borderBottom: '1px solid var(--border-color)' }}>
           {TIPOS_DOCUMENTO.map((doc) => {
             const activo = tipoDocumento === doc.id;
             return (
               <button
                 key={doc.id}
                 type="button"
-                onClick={() => manejarCambioTipoDocumento(doc.id, doc.prefix)}
+                onClick={() => cambiarTipoDocumento(doc)}
                 style={{
-                  padding: '8px 14px',
-                  borderRadius: '20px',
-                  border: activo ? '1px solid #00f0ff' : '1px solid #2d2b52',
-                  background: activo ? 'rgba(0, 240, 255, 0.15)' : '#0a0915',
-                  color: activo ? '#00f0ff' : '#8f94fb',
-                  fontWeight: 'bold',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.5rem',
+                  padding: '0.55rem 0.95rem',
+                  borderRadius: '999px',
+                  border: activo ? '2px solid var(--accent)' : '1px solid var(--border-color)',
+                  background: activo ? 'var(--accent-soft)' : 'var(--bg-surface-alt)',
+                  color: activo ? 'var(--accent)' : 'var(--text-main)',
+                  fontFamily: 'var(--font-body)',
+                  fontWeight: 700,
+                  fontSize: '0.84rem',
                   cursor: 'pointer',
-                  fontSize: '0.82rem',
-                  boxShadow: activo ? '0 0 10px rgba(0,240,255,0.3)' : 'none',
-                  transition: 'all 0.2s ease'
+                  transition: 'all 0.18s ease'
                 }}
               >
-                {doc.label}
+                <span>{doc.icono}</span>
+                <span>
+                  {doc.etiqueta} ({doc.sub})
+                </span>
               </button>
             );
           })}
         </div>
 
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '25px' }}>
-          <h2 style={{ margin: 0, color: '#00f0ff', letterSpacing: '1px' }}>
-            {docActualObj?.label.toUpperCase() || 'EMITIR DOCUMENTO'}
-          </h2>
-          <button onClick={() => navigate('/')} style={{ padding: '8px 16px', background: 'transparent', border: '1px solid #ff007f', color: '#ff007f', borderRadius: '6px', cursor: 'pointer', fontWeight: 'bold' }}>
+        {/* ENCABEZADO DEL DOCUMENTO */}
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem', marginBottom: '1.5rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <div
+              style={{
+                width: '44px',
+                height: '44px',
+                borderRadius: '10px',
+                background: 'var(--accent-soft)',
+                border: '1px solid var(--border-color)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontSize: '1.35rem'
+              }}
+            >
+              {docActual.icono}
+            </div>
+            <div>
+              <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.45rem', letterSpacing: '-0.02em', color: 'var(--text-main)' }}>
+                {docActual.etiqueta.toUpperCase()} ({docActual.sub.toUpperCase()})
+              </h2>
+              <span style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>
+                Completa los datos del receptor y las líneas del comprobante
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => navigate('/facturas/historial')}
+            style={{
+              background: 'var(--bg-surface-alt)',
+              color: 'var(--text-main)',
+              border: '1px solid var(--border-strong)',
+              padding: '0.55rem 1rem',
+              borderRadius: 'var(--radius-btn)',
+              fontWeight: 600,
+              fontSize: '0.86rem',
+              cursor: 'pointer'
+            }}
+          >
             Cancelar
           </button>
         </div>
 
-        <form onSubmit={guardarFactura}>
-          
-          {/* CLIENTE Y NÚMERO */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', marginBottom: '25px' }}>
-            <div>
-              <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.85rem', color: '#8f94fb' }}>FOLIO / NÚMERO</label>
-              <input 
-                type="text" 
-                value={numeroFactura} 
-                onChange={(e) => setNumeroFactura(e.target.value)}
-                required
-                style={{ width: '100%', padding: '10px', background: '#0a0915', border: '1px solid #2d2b52', color: '#fff', borderRadius: '6px', boxSizing: 'border-box' }}
-              />
-            </div>
-
-            <div>
-              <label style={{ display: 'block', marginBottom: '8px', fontSize: '0.85rem', color: '#8f94fb' }}>SELECCIONAR CLIENTE</label>
-              <select 
-                value={clienteId} 
-                onChange={manejarCambioCliente} 
-                required
-                style={{ width: '100%', padding: '10px', background: '#0a0915', border: '1px solid #2d2b52', color: '#fff', borderRadius: '6px', boxSizing: 'border-box' }}
-              >
-                <option value="">-- Selecciona un cliente --</option>
-                {clientes.map(c => (
-                  <option key={c.id} value={c.id}>{c.nombre} ({c.email || 'Sin email'})</option>
-                ))}
-              </select>
-            </div>
+        {/* FOLIO Y CLIENTE */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.25rem', marginBottom: '1.75rem' }}>
+          <div>
+            <label style={labelStyle}>Folio / Número</label>
+            <input
+              type="text"
+              value={numeroFactura}
+              onChange={(e) => setNumeroFactura(e.target.value)}
+              required
+              style={{ ...inputStyle, fontFamily: 'var(--font-mono)', fontWeight: 700 }}
+            />
           </div>
 
-          {/* TABLA DE ARTÍCULOS */}
-          <h4 style={{ color: '#ff007f', marginBottom: '10px', letterSpacing: '1px' }}>ARTÍCULOS / SERVICIOS</h4>
-          <table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: '20px' }}>
-            <thead>
-              <tr style={{ background: '#0a0915', color: '#8f94fb', fontSize: '0.8rem', textTransform: 'uppercase' }}>
-                <th style={{ padding: '10px', textAlign: 'left', width: '220px' }}>Cargar de Inventario</th>
-                <th style={{ padding: '10px', textAlign: 'left' }}>Descripción / Detalle</th>
-                <th style={{ padding: '10px', textAlign: 'center', width: '80px' }}>Cant.</th>
-                <th style={{ padding: '10px', textAlign: 'right', width: '110px' }}>Precio ($)</th>
-                <th style={{ padding: '10px', textAlign: 'right', width: '110px' }}>Subtotal</th>
-                <th style={{ padding: '10px', width: '40px' }}></th>
-              </tr>
-            </thead>
-            <tbody>
-              {detalles.map((item) => (
-                <tr key={item.id} style={{ borderBottom: '1px solid #2d2b52' }}>
-                  <td style={{ padding: '8px' }}>
-                    <select
-                      value={item.producto_id || ''}
-                      onChange={(e) => seleccionarProductoInventario(item.id, e.target.value)}
-                      style={{ width: '100%', padding: '8px', background: '#0a0915', border: '1px solid #2d2b52', color: '#00f0ff', borderRadius: '4px', boxSizing: 'border-box', fontSize: '0.85rem' }}
-                    >
-                      <option value="">-- Libres --</option>
-                      {productosInventario.map(p => (
-                        <option key={p.id} value={p.id}>{p.nombre || p.descripcion}</option>
-                      ))}
-                    </select>
-                  </td>
-
-                  <td style={{ padding: '8px' }}>
-                    <input 
-                      type="text"
-                      placeholder="Descripción del ítem..."
-                      value={item.descripcion}
-                      onChange={(e) => actualizarFila(item.id, 'descripcion', e.target.value)}
-                      required
-                      style={{ width: '100%', padding: '8px', background: '#0a0915', border: '1px solid #2d2b52', color: '#fff', borderRadius: '4px', boxSizing: 'border-box' }}
-                    />
-                  </td>
-
-                  <td style={{ padding: '8px' }}>
-                    <input 
-                      type="number"
-                      min="1"
-                      value={item.cantidad}
-                      onChange={(e) => actualizarFila(item.id, 'cantidad', e.target.value)}
-                      required
-                      style={{ width: '100%', padding: '8px', background: '#0a0915', border: '1px solid #2d2b52', color: '#fff', borderRadius: '4px', textAlign: 'center', boxSizing: 'border-box' }}
-                    />
-                  </td>
-
-                  <td style={{ padding: '8px' }}>
-                    <input 
-                      type="number"
-                      step="0.01"
-                      value={item.precio_unitario}
-                      onChange={(e) => actualizarFila(item.id, 'precio_unitario', e.target.value)}
-                      required
-                      style={{ width: '100%', padding: '8px', background: '#0a0915', border: '1px solid #2d2b52', color: '#fff', borderRadius: '4px', textAlign: 'right', boxSizing: 'border-box' }}
-                    />
-                  </td>
-
-                  <td style={{ padding: '8px', textAlign: 'right', fontWeight: 'bold', color: '#00f0ff' }}>
-                    ${((Number(item.cantidad) || 0) * (Number(item.precio_unitario) || 0)).toFixed(2)}
-                  </td>
-
-                  <td style={{ padding: '8px', textAlign: 'center' }}>
-                    <button 
-                      type="button" 
-                      onClick={() => eliminarFila(item.id)}
-                      style={{ background: 'transparent', border: 'none', color: '#e74c3c', cursor: 'pointer', fontSize: '1.1rem' }}
-                    >
-                      ✖
-                    </button>
-                  </td>
-                </tr>
+          <div>
+            <label style={labelStyle}>Seleccionar Cliente</label>
+            <select
+              value={clienteId}
+              onChange={(e) => setClienteId(e.target.value)}
+              required
+              style={inputStyle}
+            >
+              <option value="">-- Selecciona un cliente --</option>
+              {clientes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.nombre} {c.email ? `(${c.email})` : ''}
+                </option>
               ))}
-            </tbody>
-          </table>
+            </select>
+          </div>
+        </div>
 
-          <button 
-            type="button" 
-            onClick={agregarFila}
-            style={{ padding: '8px 16px', background: '#2d2b52', color: '#00f0ff', border: '1px solid #00f0ff', borderRadius: '6px', cursor: 'pointer', marginBottom: '30px', fontWeight: 'bold' }}
+        {/* TABLA DE ARTÍCULOS / SERVICIOS */}
+        <div style={{ marginBottom: '1.75rem' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.65rem' }}>
+            <span style={{ ...labelStyle, marginBottom: 0, color: 'var(--accent)' }}>
+              Artículos / Servicios
+            </span>
+            <span style={{ fontFamily: 'var(--font-mono)', fontSize: '0.75rem', color: 'var(--text-muted)' }}>
+              {detalles.length} {detalles.length === 1 ? 'línea' : 'líneas'}
+            </span>
+          </div>
+
+          <div
+            style={{
+              background: 'var(--bg-surface-alt)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '10px',
+              padding: '0.9rem',
+              overflowX: 'auto'
+            }}
           >
-            ➕ Agregar Otro Ítem
-          </button>
+            <div style={{ minWidth: '720px' }}>
+              {/* CABECERAS DE COLUMNAS */}
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: '190px 1fr 85px 115px 105px 38px',
+                  gap: '0.65rem',
+                  paddingBottom: '0.55rem',
+                  borderBottom: '1px solid var(--border-color)',
+                  marginBottom: '0.75rem'
+                }}
+              >
+                <span style={{ ...labelStyle, marginBottom: 0 }}>Cargar de Inventario</span>
+                <span style={{ ...labelStyle, marginBottom: 0 }}>Descripción / Detalle</span>
+                <span style={{ ...labelStyle, marginBottom: 0 }}>Cant.</span>
+                <span style={{ ...labelStyle, marginBottom: 0 }}>Precio ($)</span>
+                <span style={{ ...labelStyle, marginBottom: 0, textAlign: 'right' }}>Subtotal</span>
+                <span />
+              </div>
 
-          {/* CONFIGURACIÓN FISCAL CON CASILLA DE GUARDADO PREDETERMINADO */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '30px', borderTop: '1px solid #2d2b52', paddingTop: '20px' }}>
-            
-            <div style={{ background: '#0a0915', padding: '18px', borderRadius: '8px', border: '1px solid #2d2b52' }}>
-              <h5 style={{ margin: '0 0 12px 0', color: '#8f94fb', textTransform: 'uppercase', letterSpacing: '1px' }}>🌐 Impuestos por País / Estado</h5>
-              
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '12px', marginBottom: '12px' }}>
+              {/* FILAS */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+                {detalles.map((item, idx) => {
+                  const subFila = (Number(item.cantidad) || 0) * (Number(item.precio_unitario) || 0);
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: '190px 1fr 85px 115px 105px 38px',
+                        gap: '0.65rem',
+                        alignItems: 'center'
+                      }}
+                    >
+                      <select
+                        value={item.producto_id}
+                        onChange={(e) => seleccionarProductoFila(idx, e.target.value)}
+                        style={inputStyle}
+                      >
+                        <option value="">-- Ítem libre --</option>
+                        {productos.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.codigo ? `[${p.codigo}] ` : ''}{p.nombre} (${Number(p.precio || 0).toFixed(2)})
+                          </option>
+                        ))}
+                      </select>
+
+                      <input
+                        type="text"
+                        placeholder="Descripción del ítem o servicio..."
+                        value={item.descripcion}
+                        onChange={(e) => actualizarFila(idx, 'descripcion', e.target.value)}
+                        required
+                        style={inputStyle}
+                      />
+
+                      <input
+                        type="number"
+                        min="0.01"
+                        step="any"
+                        value={item.cantidad}
+                        onChange={(e) => actualizarFila(idx, 'cantidad', e.target.value)}
+                        style={{ ...inputStyle, fontFamily: 'var(--font-mono)', textAlign: 'center' }}
+                      />
+
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={item.precio_unitario}
+                        onChange={(e) => actualizarFila(idx, 'precio_unitario', e.target.value)}
+                        style={{ ...inputStyle, fontFamily: 'var(--font-mono)', textAlign: 'right' }}
+                      />
+
+                      <div
+                        style={{
+                          fontFamily: 'var(--font-mono)',
+                          fontWeight: 700,
+                          fontSize: '0.95rem',
+                          textAlign: 'right',
+                          color: 'var(--secondary)'
+                        }}
+                      >
+                        ${subFila.toFixed(2)}
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => eliminarFila(idx)}
+                        title="Quitar línea"
+                        style={{
+                          width: '36px',
+                          height: '36px',
+                          borderRadius: '8px',
+                          border: '1px solid var(--border-color)',
+                          background: 'var(--bg-surface)',
+                          color: '#b91c1c',
+                          fontWeight: 700,
+                          cursor: 'pointer'
+                        }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={agregarFila}
+              style={{
+                marginTop: '0.9rem',
+                background: 'var(--bg-surface)',
+                color: 'var(--secondary)',
+                border: '1px dashed var(--border-strong)',
+                padding: '0.55rem 1rem',
+                borderRadius: '8px',
+                fontWeight: 700,
+                fontSize: '0.85rem',
+                cursor: 'pointer'
+              }}
+            >
+              + Agregar Otro Ítem
+            </button>
+          </div>
+        </div>
+
+        {/* BLOQUE INFERIOR: IMPUESTOS Y RESUMEN FINANCIERO */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: '1.25rem', alignItems: 'stretch' }}>
+          {/* CONFIGURACIÓN DE IMPUESTOS */}
+          <div
+            style={{
+              background: 'var(--bg-surface-alt)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '10px',
+              padding: '1.15rem',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: '0.9rem'
+            }}
+          >
+            <div>
+              <div style={{ ...labelStyle, color: 'var(--secondary)', marginBottom: '0.85rem' }}>
+                🌐 Impuestos por País / Estado
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem', marginBottom: '0.75rem' }}>
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', color: '#a0a0a0', marginBottom: '4px' }}>Nombre del Impuesto</label>
-                  <input 
+                  <label style={labelStyle}>Nombre Impuesto</label>
+                  <input
                     type="text"
                     value={impuestoNombre}
                     onChange={(e) => setImpuestoNombre(e.target.value)}
-                    placeholder="Ej. Sales Tax, IVA"
-                    style={{ width: '100%', padding: '8px', background: '#16152b', border: '1px solid #2d2b52', color: '#fff', borderRadius: '4px', boxSizing: 'border-box' }}
+                    placeholder="IVA / Sales Tax"
+                    style={inputStyle}
                   />
                 </div>
 
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.75rem', color: '#a0a0a0', marginBottom: '4px' }}>Porcentaje (%) Libre</label>
-                  <input 
+                  <label style={labelStyle}>Porcentaje (%) Libre</label>
+                  <input
                     type="number"
-                    step="0.001"
                     min="0"
-                    max="100"
+                    step="0.001"
                     value={impuestoPorcentaje}
                     onChange={(e) => setImpuestoPorcentaje(e.target.value)}
-                    placeholder="Ej. 6.625"
-                    style={{ width: '100%', padding: '8px', background: '#16152b', border: '1px solid #00f0ff', color: '#00f0ff', borderRadius: '4px', boxSizing: 'border-box', fontWeight: 'bold' }}
+                    style={{ ...inputStyle, fontFamily: 'var(--font-mono)', fontWeight: 700 }}
                   />
                 </div>
               </div>
 
-              <div style={{ marginBottom: '12px' }}>
-                <label style={{ display: 'block', fontSize: '0.75rem', color: '#a0a0a0', marginBottom: '4px' }}>Retención en la Fuente (%)</label>
-                <input 
+              <div>
+                <label style={labelStyle}>Retención (%)</label>
+                <input
                   type="number"
+                  min="0"
                   step="0.01"
                   value={retencionPorcentaje}
                   onChange={(e) => setRetencionPorcentaje(e.target.value)}
-                  placeholder="0.00"
-                  style={{ width: '100%', padding: '8px', background: '#16152b', border: '1px solid #2d2b52', color: '#fff', borderRadius: '4px', boxSizing: 'border-box' }}
+                  style={{ ...inputStyle, fontFamily: 'var(--font-mono)' }}
                 />
               </div>
-
-              {/* OPCIÓN PARA GUARDAR COMO PREDETERMINADO */}
-              <div style={{ marginTop: '15px', paddingTop: '10px', borderTop: '1px stroke #2d2b52' }}>
-                <label style={{ display: 'flex', alignItems: 'center', gap: '8px', cursor: 'pointer', fontSize: '0.85rem', color: '#00f0ff' }}>
-                  <input 
-                    type="checkbox"
-                    checked={guardarComoPredeterminado}
-                    onChange={(e) => setGuardarComoPredeterminado(e.target.checked)}
-                    style={{ cursor: 'pointer' }}
-                  />
-                  💾 Guardar esta tasa como mi predeterminada
-                </label>
-              </div>
             </div>
 
-            {/* TOTALES EN VIVO */}
-            <div style={{ background: '#0a0915', padding: '20px', borderRadius: '8px', border: '1px solid #00f0ff55', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
-              <div>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', color: '#a0a0a0' }}>
-                  <span>Subtotal:</span>
-                  <span>${subtotal.toFixed(2)}</span>
-                </div>
-
-                {porcImp > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', color: '#00f0ff' }}>
-                    <span>{impuestoNombre || 'Impuesto'} ({porcImp}%):</span>
-                    <span>+${montoImpuesto.toFixed(2)}</span>
-                  </div>
-                )}
-
-                {porcRet > 0 && (
-                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', color: '#ff007f' }}>
-                    <span>Retención ({porcRet}%):</span>
-                    <span>-${montoRetencion.toFixed(2)}</span>
-                  </div>
-                )}
-              </div>
-
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.4rem', fontWeight: 'bold', color: '#fff', borderTop: '2px solid #2d2b52', paddingTop: '12px', marginTop: '10px' }}>
-                <span>TOTAL:</span>
-                <span style={{ color: '#00f0ff' }}>${totalFinal.toFixed(2)}</span>
-              </div>
-            </div>
-
+            <button
+              type="button"
+              onClick={guardarImpuestoPredeterminado}
+              disabled={guardandoFiscal}
+              style={{
+                alignSelf: 'flex-start',
+                background: 'var(--bg-surface)',
+                color: 'var(--text-main)',
+                border: '1px solid var(--border-strong)',
+                padding: '0.45rem 0.85rem',
+                borderRadius: '6px',
+                fontSize: '0.78rem',
+                fontWeight: 600,
+                cursor: 'pointer'
+              }}
+            >
+              {guardandoFiscal ? 'Guardando...' : '💾 Guardar como predeterminado'}
+            </button>
           </div>
 
-          <button 
-            type="submit" 
-            disabled={cargando}
-            style={{ width: '100%', marginTop: '30px', padding: '15px', background: 'linear-gradient(90deg, #00f0ff, #ff007f)', border: 'none', color: '#fff', fontWeight: 'bold', fontSize: '1.1rem', borderRadius: '8px', cursor: 'pointer', boxShadow: '0 4px 20px rgba(255,0,127,0.4)', textTransform: 'uppercase' }}
+          {/* RESUMEN DE TOTALES Y BOTÓN EMITIR */}
+          <div
+            style={{
+              background: 'var(--bg-surface-alt)',
+              border: '1px solid var(--border-color)',
+              borderRadius: '10px',
+              padding: '1.15rem',
+              display: 'flex',
+              flexDirection: 'column',
+              justifyContent: 'space-between',
+              gap: '1rem'
+            }}
           >
-            {cargando ? 'Procesando comprobante...' : `🚀 Emitir y Guardar ${docActualObj?.label.split(' ')[1] || 'Documento'}`}
-          </button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', fontSize: '0.95rem' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--text-muted)' }}>
+                <span>Subtotal:</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, color: 'var(--text-main)' }}>
+                  ${subtotal.toFixed(2)}
+                </span>
+              </div>
 
-        </form>
-      </div>
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: 'var(--secondary)' }}>
+                <span>
+                  {impuestoNombre || 'Impuesto'} ({Number(impuestoPorcentaje) || 0}%):
+                </span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                  +${montoImpuesto.toFixed(2)}
+                </span>
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', color: '#b45309' }}>
+                <span>Retención ({Number(retencionPorcentaje) || 0}%):</span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700 }}>
+                  -${montoRetencion.toFixed(2)}
+                </span>
+              </div>
+
+              <div
+                style={{
+                  borderTop: '2px solid var(--border-strong)',
+                  paddingTop: '0.75rem',
+                  marginTop: '0.25rem',
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'baseline'
+                }}
+              >
+                <span style={{ fontFamily: 'var(--font-display)', fontWeight: 700, fontSize: '1.05rem' }}>
+                  TOTAL NETO:
+                </span>
+                <span style={{ fontFamily: 'var(--font-mono)', fontWeight: 700, fontSize: '1.55rem', color: 'var(--accent)' }}>
+                  ${totalNeto.toFixed(2)}
+                </span>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={guardando}
+              className="gi-btn-primary"
+              style={{ width: '100%', padding: '0.85rem 1.25rem', fontSize: '1rem' }}
+            >
+              {guardando ? 'Procesando documento...' : `✓ Emitir ${docActual.etiqueta}`}
+            </button>
+          </div>
+        </div>
+      </form>
     </div>
   );
 }
