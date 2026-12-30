@@ -37,8 +37,60 @@ const IconArrowRight = () => (
   </svg>
 );
 
+const REG_TXT = {
+  es: {
+    subMarca: 'ACTIVACIÓN INMEDIATA',
+    panelTitulo: 'Tu consola de facturación e inventario lista en segundos',
+    pasos: [
+      { num: '01', titulo: 'Crea tu cuenta empresarial', desc: 'Registra el nombre comercial de tu negocio.' },
+      { num: '02', titulo: 'Sube tu logotipo y catálogo', desc: 'Personaliza tu hoja A4 y carga tus productos.' },
+      { num: '03', titulo: 'Emite comprobantes al instante', desc: 'Facturas, cotizaciones, recibos y reportes CSV.' }
+    ],
+    sinTarjeta: 'Sin tarjetas requeridas para iniciar',
+    badge: 'Registro de Cuenta',
+    titulo: 'Crear Espacio de Trabajo',
+    desc: 'Completa tus datos para entrar directo a tu panel operativo.',
+    labelEmpresa: 'Nombre de tu Empresa o Negocio',
+    phEmpresa: 'Ej. Distribuidora Comercial S.A.',
+    labelEmail: 'Correo Electrónico',
+    phEmail: 'contacto@tuempresa.com',
+    labelPass: 'Contraseña',
+    phPass: 'Mínimo 8 caracteres',
+    btnGenPass: 'Generar clave segura',
+    btnSubmit: 'Crear Cuenta y Entrar',
+    btnLoading: 'Creando espacio...',
+    yaCuenta: '¿Ya tienes una cuenta registrada?',
+    irLogin: 'Iniciar sesión'
+  },
+  en: {
+    subMarca: 'INSTANT ACTIVATION',
+    panelTitulo: 'Your billing and inventory console ready in seconds',
+    pasos: [
+      { num: '01', titulo: 'Create your business account', desc: 'Register your company commercial name.' },
+      { num: '02', titulo: 'Upload your logo & catalog', desc: 'Customize your A4 sheet and add your items.' },
+      { num: '03', titulo: 'Issue documents immediately', desc: 'Invoices, quotes, receipts, and CSV reports.' }
+    ],
+    sinTarjeta: 'No credit card required to get started',
+    badge: 'Account Registration',
+    titulo: 'Create Workspace',
+    desc: 'Fill in your details to jump straight into your dashboard.',
+    labelEmpresa: 'Company or Business Name',
+    phEmpresa: 'e.g. Apex Commercial Supply',
+    labelEmail: 'Email Address',
+    phEmail: 'billing@yourcompany.com',
+    labelPass: 'Password',
+    phPass: 'Minimum 8 characters',
+    btnGenPass: 'Generate strong password',
+    btnSubmit: 'Create Account & Enter',
+    btnLoading: 'Creating workspace...',
+    yaCuenta: 'Already have an account?',
+    irLogin: 'Sign in'
+  }
+};
+
 export default function Registro({ onLoginSuccess }) {
   const navigate = useNavigate();
+  const [lang, setLang] = useState(() => localStorage.getItem('gi_lang') || 'es');
   const [formData, setFormData] = useState({
     nombre_empresa: '',
     email: '',
@@ -47,6 +99,13 @@ export default function Registro({ onLoginSuccess }) {
   });
   const [error, setError] = useState('');
   const [cargando, setCargando] = useState(false);
+
+  const t = REG_TXT[lang] || REG_TXT.es;
+
+  const cambiarIdioma = (nuevo) => {
+    setLang(nuevo);
+    localStorage.setItem('gi_lang', nuevo);
+  };
 
   const generarPasswordSegura = () => {
     const caracteres = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%&*';
@@ -67,38 +126,44 @@ export default function Registro({ onLoginSuccess }) {
     setCargando(true);
 
     try {
-      const response = await fetch('http://localhost:5000/api/auth/registro', {
+      const response = await fetch('http://localhost:5000/api/usuarios/registro', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(formData)
+        body: JSON.stringify({
+          nombre_empresa: formData.nombre_empresa.trim(),
+          nombre: formData.nombre_empresa.trim(),
+          email: formData.email.trim(),
+          password: formData.password,
+          tipo_empresa: 'general'
+        })
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => ({}));
 
-      if (!response.ok) {
-        throw new Error(data.mensaje || data.message || 'No se pudo completar el registro');
+      if (!response.ok || (data.status && data.status !== 'success')) {
+        throw new Error(data.message || data.mensaje || `Error ${response.status}`);
       }
 
-      localStorage.setItem('token', data.token);
-      localStorage.setItem(
-        'usuario',
-        JSON.stringify(
-          data.usuario || {
-            nombre_empresa: formData.nombre_empresa,
-            email: formData.email,
-            tipo_empresa: formData.tipo_empresa
-          }
-        )
-      );
+      if (data.token) {
+        localStorage.setItem('token', data.token);
+      }
+
+      const usuarioFinal = data.usuario || {
+        nombre_empresa: formData.nombre_empresa.trim(),
+        email: formData.email.trim(),
+        tipo_empresa: 'general'
+      };
+      localStorage.setItem('usuario', JSON.stringify(usuarioFinal));
 
       if (onLoginSuccess) {
-        onLoginSuccess(data.usuario);
+        onLoginSuccess(usuarioFinal);
+      } else if (data.token) {
+        navigate('/', { replace: true });
       } else {
-        // Paso 2 completado -> Directo al Paso 3: Escoger o crear entorno
-        navigate('/entorno', { replace: true });
+        navigate('/login', { replace: true });
       }
     } catch (err) {
-      setError(err.message || 'Error de conexión con el servidor');
+      setError(err.message || 'No se pudo conectar con el servidor');
     } finally {
       setCargando(false);
     }
@@ -160,7 +225,7 @@ export default function Registro({ onLoginSuccess }) {
       `}</style>
 
       <div className="gi-reg-frame">
-        {/* PANEL IZQUIERDO: HOJA DE RUTA DEL ALTA */}
+        {/* PANEL IZQUIERDO */}
         <div
           className="gi-reg-steps"
           style={{
@@ -180,39 +245,35 @@ export default function Registro({ onLoginSuccess }) {
                 <span className="gi-led" />
               </div>
               <div style={{ fontFamily: 'var(--font-mono)', fontSize: '0.7rem', color: 'var(--text-rail-muted)', marginTop: '0.35rem' }}>
-                CONFIGURACIÓN INICIAL
+                {t.subMarca}
               </div>
             </div>
 
             <h2
               style={{
                 fontFamily: 'var(--font-display)',
-                fontSize: '1.65rem',
+                fontSize: '1.6rem',
                 lineHeight: 1.18,
                 letterSpacing: '-0.02em',
                 margin: '0 0 1.5rem 0',
                 color: '#f5f4ef'
               }}
             >
-              Activa tu plataforma en tres pasos claros
+              {t.panelTitulo}
             </h2>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
-              {[
-                { num: '01', titulo: 'Crea tu cuenta empresarial', desc: 'Registra el nombre comercial de tu negocio.', activo: true },
-                { num: '02', titulo: 'Escoge tu entorno visual', desc: 'Selecciona tu industria para adaptar la consola.', activo: false },
-                { num: '03', titulo: 'Carga clientes y emite', desc: 'Comienza a generar documentos A4 al instante.', activo: false }
-              ].map((paso) => (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+              {t.pasos.map((paso, idx) => (
                 <div
                   key={paso.num}
                   style={{
                     display: 'flex',
                     gap: '0.85rem',
                     alignItems: 'flex-start',
-                    padding: '0.85rem',
+                    padding: '0.8rem',
                     borderRadius: '10px',
-                    background: paso.activo ? 'var(--bg-rail-card)' : 'transparent',
-                    border: paso.activo ? '1px solid rgba(255,255,255,0.14)' : '1px solid transparent'
+                    background: idx === 0 ? 'var(--bg-rail-card)' : 'transparent',
+                    border: idx === 0 ? '1px solid rgba(255,255,255,0.14)' : '1px solid transparent'
                   }}
                 >
                   <span
@@ -222,14 +283,14 @@ export default function Registro({ onLoginSuccess }) {
                       fontWeight: 700,
                       padding: '0.25rem 0.45rem',
                       borderRadius: '6px',
-                      background: paso.activo ? 'var(--accent)' : 'rgba(255,255,255,0.08)',
-                      color: paso.activo ? '#fff' : 'var(--text-rail-muted)'
+                      background: idx === 0 ? 'var(--accent)' : 'rgba(255,255,255,0.08)',
+                      color: idx === 0 ? '#fff' : 'var(--text-rail-muted)'
                     }}
                   >
                     {paso.num}
                   </span>
                   <div>
-                    <div style={{ fontWeight: 700, fontSize: '0.92rem', color: paso.activo ? '#fff' : 'var(--text-rail)' }}>
+                    <div style={{ fontWeight: 700, fontSize: '0.92rem', color: idx === 0 ? '#fff' : 'var(--text-rail)' }}>
                       {paso.titulo}
                     </div>
                     <div style={{ fontSize: '0.8rem', color: 'var(--text-rail-muted)', marginTop: '0.2rem' }}>
@@ -243,13 +304,13 @@ export default function Registro({ onLoginSuccess }) {
 
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-rail-muted)' }}>
             <IconCheck size={15} />
-            <span>Sin tarjetas requeridas para iniciar</span>
+            <span>{t.sinTarjeta}</span>
           </div>
         </div>
 
-        {/* PANEL DERECHO: FORMULARIO DE REGISTRO */}
-        <div style={{ padding: '2.5rem 2.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
-          <div style={{ marginBottom: '1.65rem' }}>
+        {/* PANEL DERECHO */}
+        <div style={{ padding: '2.25rem', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
             <div
               style={{
                 display: 'inline-block',
@@ -261,17 +322,38 @@ export default function Registro({ onLoginSuccess }) {
                 color: 'var(--accent)',
                 background: 'var(--accent-soft)',
                 padding: '0.25rem 0.6rem',
-                borderRadius: '6px',
-                marginBottom: '0.5rem'
+                borderRadius: '6px'
               }}
             >
-              Paso 2 · Registro de Cuenta
+              {t.badge}
             </div>
+
+            <div className="gi-switcher" style={{ padding: '0.18rem' }}>
+              <button
+                type="button"
+                onClick={() => cambiarIdioma('es')}
+                className={`gi-switch-pill ${lang === 'es' ? 'active' : ''}`}
+                style={{ padding: '0.25rem 0.5rem', fontSize: '0.72rem', fontFamily: 'var(--font-mono)' }}
+              >
+                ES
+              </button>
+              <button
+                type="button"
+                onClick={() => cambiarIdioma('en')}
+                className={`gi-switch-pill ${lang === 'en' ? 'active' : ''}`}
+                style={{ padding: '0.25rem 0.5rem', fontSize: '0.72rem', fontFamily: 'var(--font-mono)' }}
+              >
+                EN
+              </button>
+            </div>
+          </div>
+
+          <div style={{ marginBottom: '1.5rem' }}>
             <h1 style={{ margin: '0 0 0.35rem 0', fontFamily: 'var(--font-display)', fontSize: '1.75rem', letterSpacing: '-0.02em' }}>
-              Crear Espacio de Trabajo
+              {t.titulo}
             </h1>
             <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.9rem' }}>
-              Completa tus datos y pasa a elegir el ecosistema de tu negocio.
+              {t.desc}
             </p>
           </div>
 
@@ -298,7 +380,7 @@ export default function Registro({ onLoginSuccess }) {
 
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
             <div>
-              <label style={labelStyle}>Nombre de tu Empresa o Negocio</label>
+              <label style={labelStyle}>{t.labelEmpresa}</label>
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                 <span style={{ position: 'absolute', left: '0.85rem', color: 'var(--text-muted)', display: 'flex' }}>
                   <IconBriefcase size={16} />
@@ -306,7 +388,7 @@ export default function Registro({ onLoginSuccess }) {
                 <input
                   type="text"
                   name="nombre_empresa"
-                  placeholder="Ej. Taller Automotriz Central"
+                  placeholder={t.phEmpresa}
                   value={formData.nombre_empresa}
                   onChange={handleChange}
                   required
@@ -316,7 +398,7 @@ export default function Registro({ onLoginSuccess }) {
             </div>
 
             <div>
-              <label style={labelStyle}>Correo Electrónico</label>
+              <label style={labelStyle}>{t.labelEmail}</label>
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                 <span style={{ position: 'absolute', left: '0.85rem', color: 'var(--text-muted)', display: 'flex' }}>
                   <IconMail size={16} />
@@ -324,7 +406,7 @@ export default function Registro({ onLoginSuccess }) {
                 <input
                   type="email"
                   name="email"
-                  placeholder="contacto@tuempresa.com"
+                  placeholder={t.phEmail}
                   value={formData.email}
                   onChange={handleChange}
                   required
@@ -335,7 +417,7 @@ export default function Registro({ onLoginSuccess }) {
 
             <div>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
-                <label style={{ ...labelStyle, marginBottom: 0 }}>Contraseña</label>
+                <label style={{ ...labelStyle, marginBottom: 0 }}>{t.labelPass}</label>
                 <button
                   type="button"
                   onClick={generarPasswordSegura}
@@ -353,7 +435,7 @@ export default function Registro({ onLoginSuccess }) {
                   }}
                 >
                   <IconKey />
-                  <span>Generar clave segura</span>
+                  <span>{t.btnGenPass}</span>
                 </button>
               </div>
               <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
@@ -363,7 +445,7 @@ export default function Registro({ onLoginSuccess }) {
                 <input
                   type="text"
                   name="password"
-                  placeholder="Mínimo 8 caracteres"
+                  placeholder={t.phPass}
                   value={formData.password}
                   onChange={handleChange}
                   required
@@ -387,7 +469,7 @@ export default function Registro({ onLoginSuccess }) {
                 gap: '0.5rem'
               }}
             >
-              <span>{cargando ? 'Creando espacio...' : 'Continuar y Elegir Entorno'}</span>
+              <span>{cargando ? t.btnLoading : t.btnSubmit}</span>
               {!cargando && <IconArrowRight />}
             </button>
           </form>
@@ -402,7 +484,7 @@ export default function Registro({ onLoginSuccess }) {
               color: 'var(--text-muted)'
             }}
           >
-            ¿Ya tienes una cuenta registrada?{' '}
+            {t.yaCuenta}{' '}
             <Link
               to="/login"
               style={{
@@ -411,7 +493,7 @@ export default function Registro({ onLoginSuccess }) {
                 textDecoration: 'none'
               }}
             >
-              Iniciar sesión
+              {t.irLogin}
             </Link>
           </div>
         </div>
