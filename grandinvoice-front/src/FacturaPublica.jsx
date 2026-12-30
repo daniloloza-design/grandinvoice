@@ -119,7 +119,7 @@ const TXT = {
 
 export default function FacturaPublica() {
   const { id } = useParams();
-  const [lang, setLang] = useState(() => localStorage.getItem('gi_lang') || 'es');
+  const [lang, setLang] = useState(() => localStorage.getItem('gi_lang') || 'en');
   const [factura, setFactura] = useState(null);
   const [plantilla, setPlantilla] = useState([]);
   const [datosPago, setDatosPago] = useState(null);

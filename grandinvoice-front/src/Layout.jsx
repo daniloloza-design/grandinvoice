@@ -118,7 +118,7 @@ export default function Layout({ children, onLogout }) {
   const location = useLocation();
   const [menuAbierto, setMenuAbierto] = useState(false);
   const [agujaActiva, setAgujaActiva] = useState(false);
-  const [lang, setLang] = useState(() => localStorage.getItem('gi_lang') || 'es');
+  const [lang, setLang] = useState(() => localStorage.getItem('gi_lang') || 'en');
 
   const usuarioGuardado = (() => {
     try {
@@ -142,7 +142,7 @@ export default function Layout({ children, onLogout }) {
 
   useEffect(() => {
     const sincronizarIdioma = () => {
-      setLang(localStorage.getItem('gi_lang') || 'es');
+      setLang(localStorage.getItem('gi_lang') || 'en');
     };
     window.addEventListener('gi-lang-change', sincronizarIdioma);
     window.addEventListener('storage', sincronizarIdioma);
@@ -158,7 +158,7 @@ export default function Layout({ children, onLogout }) {
     window.dispatchEvent(new Event('gi-lang-change'));
   };
 
-  const idiomaActivo = lang === 'en' ? 'en' : 'es';
+  const idiomaActivo = lang === 'en' ? 'en' : 'en';
   const cfg = ESCENARIOS[escenario][idiomaActivo];
   const t = NAV_TXT[idiomaActivo];
 

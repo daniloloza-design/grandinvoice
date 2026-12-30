@@ -116,7 +116,7 @@ const TXT = {
 
 export default function Configuracion() {
   const navigate = useNavigate();
-  const [lang, setLang] = useState(() => localStorage.getItem('gi_lang') || 'es');
+  const [lang, setLang] = useState(() => localStorage.getItem('gi_lang') || 'en');
   const [datosPago, setDatosPago] = useState(DATOS_PAGO_INICIALES);
   const [guardado, setGuardado] = useState(false);
 

@@ -319,7 +319,7 @@ const TEXTOS = {
 };
 
 export default function SplashPage() {
-  const [lang, setLang] = useState(() => localStorage.getItem('gi_lang') || 'es');
+  const [lang, setLang] = useState(() => localStorage.getItem('gi_lang') || 'en');
   const [plantillaActiva, setPlantillaActiva] = useState('automotriz');
   const [imgFallback, setImgFallback] = useState(false);
 

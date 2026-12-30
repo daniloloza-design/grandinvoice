@@ -90,7 +90,7 @@ const REG_TXT = {
 
 export default function Registro({ onLoginSuccess }) {
   const navigate = useNavigate();
-  const [lang, setLang] = useState(() => localStorage.getItem('gi_lang') || 'es');
+  const [lang, setLang] = useState(() => localStorage.getItem('gi_lang') || 'en');
   const [formData, setFormData] = useState({
     nombre_empresa: '',
     email: '',
